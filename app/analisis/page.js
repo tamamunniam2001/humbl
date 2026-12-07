@@ -659,7 +659,7 @@ export default function AnalisisPage() {
   const { kpi, kas, dailyChart, monthlyChart, topProductsMonth, topProductsYear,
     expCatMonth, expCatYear, payMethodMonth, payMethodYear,
     salesCatMonth, salesCatYear, absensiSummary, waste, voucher, memberTx,
-    kasirPerformance, ingredientAnalysis, expenseDetails, period } = data
+    kasirPerformance, ingredientAnalysis, expenseDetails, hutang, period } = data
 
   const prevMonthName = MONTHS[month === 0 ? 11 : month - 1]
   const periodLabel = `20 ${prevMonthName} – 19 ${period.monthName} ${year}`
@@ -672,6 +672,7 @@ export default function AnalisisPage() {
     { key:'produk', label:'Produk' },
     { key:'bahan', label:'Bahan Baku' },
     { key:'operasional', label:'Operasional' },
+    { key:'hutang', label:'Hutang & Piutang' },
     { key:'ai', label:'✦ AI Analyst' },
   ]
 
@@ -759,7 +760,7 @@ export default function AnalisisPage() {
               </div>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'14px', marginBottom:'20px' }}>
                 <KpiCard label="Rata-rata/Hari" value={fmt(Math.round(kpi.avgDailySales))} sub={`${kpi.daysWithSales} hari aktif`} color="#8B5CF6" />
-                <KpiCard label="Kas Akhir Bulan" value={fmt(kas.kasAkhir)} sub={`Kas awal ${fmt(kas.kasAwal)}`} color={kas.kasAkhir >= 0 ? '#10B981' : '#EF4444'} />
+                <KpiCard label="Kas Akhir Bulan" value={fmt(kas.kasAkhir)} sub={`Hutang ${fmt(kas.totalSisaHutang)} · Piutang ${fmt(kas.totalSisaPiutang)}`} color={kas.kasAkhir >= 0 ? '#10B981' : '#EF4444'} />
                 <KpiCard label="Transaksi Member" value={memberTx.count.toLocaleString('id-ID')} sub={fmt(memberTx.total)} color="#06B6D4" />
                 <KpiCard label="Waste Bulan Ini" value={fmt(waste.total)} sub={`${waste.count} catatan`} color="#F97316" />
               </div>
@@ -819,9 +820,11 @@ export default function AnalisisPage() {
                     { label:'Kas Awal Bulan', value:kas.kasAwal, color:'#10B981' },
                     { label:'Total Penjualan', value:kas.totalRevMonth, color:'#6366F1' },
                     { label:'Total Pengeluaran', value:kas.totalExpMonth, color:'#EF4444' },
+                    { label:'Hutang Belum Lunas', value:-kas.totalSisaHutang, color:'#F97316' },
+                    { label:'Piutang Belum Lunas', value:kas.totalSisaPiutang, color:'#8B5CF6' },
                     { label:'Kas Akhir Bulan', value:kas.kasAkhir, color: kas.kasAkhir >= 0 ? '#10B981' : '#EF4444', bold:true },
                   ].map((row, i) => (
-                    <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'9px 0', borderBottom: i < 3 ? '1px solid #F1F5F9' : 'none' }}>
+                    <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'9px 0', borderBottom: i < 5 ? '1px solid #F1F5F9' : 'none' }}>
                       <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
                       <span style={{ fontSize:'13px', fontWeight:'700', color:row.color }}>{fmt(row.value)}</span>
                     </div>
@@ -1273,6 +1276,98 @@ export default function AnalisisPage() {
                     </table>
                   </div>
                 </Card>
+              </>
+            )
+          })()}
+
+          {tab === 'hutang' && hutang && (() => {
+            const { bulanIni, totalHutangBulan, totalPiutangBulan, sisaHutangTotal, sisaPiutangTotal, countBelumLunas } = hutang
+            return (
+              <>
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'14px', marginBottom:'20px' }}>
+                  <KpiCard label="Hutang Baru Bulan Ini" value={fmt(totalHutangBulan)} sub={`${bulanIni.filter(h=>h.jenis==='HUTANG').length} item`} color="#EF4444" />
+                  <KpiCard label="Piutang Baru Bulan Ini" value={fmt(totalPiutangBulan)} sub={`${bulanIni.filter(h=>h.jenis==='PIUTANG').length} item`} color="#10B981" />
+                  <KpiCard label="Total Sisa Hutang" value={fmt(sisaHutangTotal)} sub="Semua hutang belum lunas" color="#F97316" />
+                  <KpiCard label="Total Sisa Piutang" value={fmt(sisaPiutangTotal)} sub="Semua piutang belum lunas" color="#8B5CF6" />
+                </div>
+                <Card title="Hutang & Piutang Bulan Ini" sub={periodLabel}>
+                  {bulanIni.length === 0 ? (
+                    <div style={{ textAlign:'center', padding:'32px', color:'#CBD5E1' }}>Tidak ada hutang/piutang pada periode ini</div>
+                  ) : (
+                    <div style={{ overflowX:'auto' }}>
+                      <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'12px' }}>
+                        <thead>
+                          <tr>
+                            {['Tanggal','Jenis','Nama / Pihak','Keterangan','Jumlah','Sisa','Jatuh Tempo','Status'].map((h,i) => (
+                              <th key={i} style={{ padding:'8px 12px', textAlign: i>=4 && i<=5 ? 'right' : 'left', fontWeight:'700', color:'#8896B3', borderBottom:'1px solid #F1F5F9', fontSize:'11px', whiteSpace:'nowrap' }}>{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {bulanIni.map((h, i) => {
+                            const overdue = h.jatuhTempo && h.status === 'BELUM_LUNAS' && new Date(h.jatuhTempo) < new Date()
+                            const pct = h.jumlah > 0 ? ((h.jumlah - h.sisaHutang) / h.jumlah * 100) : 100
+                            const fmtD = d => { if (!d) return '-'; const dt = new Date(d); return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}` }
+                            return (
+                              <tr key={h.id} style={{ background: i%2===0 ? '#fff' : '#FAFBFF' }}>
+                                <td style={{ padding:'9px 12px', color:'#8896B3', whiteSpace:'nowrap' }}>{fmtD(h.tanggal)}</td>
+                                <td style={{ padding:'9px 12px' }}>
+                                  <span style={{ padding:'2px 8px', borderRadius:'20px', fontSize:'10px', fontWeight:'700', background: h.jenis==='HUTANG' ? '#FEF2F2' : '#ECFDF5', color: h.jenis==='HUTANG' ? '#EF4444' : '#10B981' }}>{h.jenis}</span>
+                                </td>
+                                <td style={{ padding:'9px 12px', fontWeight:'600', color:'#0F1729' }}>{h.nama}</td>
+                                <td style={{ padding:'9px 12px', color:'#8896B3', maxWidth:'160px', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{h.keterangan || '-'}</td>
+                                <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'700', color:'#374151' }}>{fmt(h.jumlah)}</td>
+                                <td style={{ padding:'9px 12px', textAlign:'right' }}>
+                                  <div style={{ fontWeight:'700', color: h.sisaHutang > 0 ? '#EF4444' : '#10B981' }}>{fmt(h.sisaHutang)}</div>
+                                  <div style={{ height:'3px', background:'#F1F5F9', borderRadius:'2px', marginTop:'3px', minWidth:'50px' }}>
+                                    <div style={{ height:'100%', width:`${pct}%`, background:'#10B981', borderRadius:'2px' }} />
+                                  </div>
+                                </td>
+                                <td style={{ padding:'9px 12px', whiteSpace:'nowrap', color: overdue ? '#EF4444' : '#8896B3', fontWeight: overdue ? '700' : '400' }}>
+                                  {overdue && '⚠ '}{fmtD(h.jatuhTempo)}
+                                </td>
+                                <td style={{ padding:'9px 12px' }}>
+                                  <span style={{ padding:'2px 8px', borderRadius:'20px', fontSize:'10px', fontWeight:'700', background: h.status==='LUNAS' ? '#ECFDF5' : '#FFF7ED', color: h.status==='LUNAS' ? '#10B981' : '#F97316' }}>
+                                    {h.status === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}
+                                  </span>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Card>
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px' }}>
+                  <Card title="Dampak ke Kas" sub="Hutang mengurangi, piutang menambah kas">
+                    {[
+                      { label:'Kas Awal Bulan', value: kas.kasAwal, color:'#10B981' },
+                      { label:'+ Total Penjualan', value: kas.totalRevMonth, color:'#6366F1' },
+                      { label:'- Total Pengeluaran', value: -kas.totalExpMonth, color:'#EF4444' },
+                      { label:'- Sisa Hutang', value: -kas.totalSisaHutang, color:'#F97316' },
+                      { label:'+ Sisa Piutang', value: kas.totalSisaPiutang, color:'#8B5CF6' },
+                      { label:'Kas Akhir Bulan', value: kas.kasAkhir, color: kas.kasAkhir >= 0 ? '#10B981' : '#EF4444', bold: true },
+                    ].map((row, i) => (
+                      <div key={i} style={{ display:'flex', justifyContent:'space-between', padding:'8px 0', borderBottom: i < 5 ? '1px solid #F1F5F9' : 'none' }}>
+                        <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
+                        <span style={{ fontSize:'13px', fontWeight:'700', color: row.color }}>{fmt(row.value)}</span>
+                      </div>
+                    ))}
+                  </Card>
+                  <Card title="Ringkasan Posisi" sub="Semua hutang & piutang aktif">
+                    {[
+                      { label:'Total Sisa Hutang (kewajiban)', value: fmt(sisaHutangTotal), color:'#EF4444', bg:'#FEF2F2' },
+                      { label:'Total Sisa Piutang (aset)', value: fmt(sisaPiutangTotal), color:'#10B981', bg:'#ECFDF5' },
+                      { label:'Posisi Bersih', value: fmt(sisaPiutangTotal - sisaHutangTotal), color: sisaPiutangTotal >= sisaHutangTotal ? '#10B981' : '#EF4444', bg: sisaPiutangTotal >= sisaHutangTotal ? '#ECFDF5' : '#FEF2F2' },
+                    ].map((c, i) => (
+                      <div key={i} style={{ background: c.bg, borderRadius:'10px', padding:'14px 16px', marginBottom: i < 2 ? '10px' : 0 }}>
+                        <div style={{ fontSize:'11px', color:'#8896B3', fontWeight:'600', marginBottom:'4px' }}>{c.label}</div>
+                        <div style={{ fontSize:'18px', fontWeight:'800', color: c.color }}>{c.value}</div>
+                      </div>
+                    ))}
+                  </Card>
+                </div>
               </>
             )
           })()}

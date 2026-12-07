@@ -332,6 +332,48 @@ model MonthlyKas {
   @@unique([year, month])
 }
 
+enum HutangStatus {
+  BELUM_LUNAS
+  LUNAS
+}
+
+enum HutangJenis {
+  HUTANG    // kita berhutang ke supplier/pihak lain
+  PIUTANG   // orang lain berhutang ke kita
+}
+
+model Hutang {
+  id          String        @id @default(cuid())
+  jenis       HutangJenis   @default(HUTANG)
+  nama        String        // nama supplier / pihak
+  keterangan  String?       @default("")
+  jumlah      Float         // total hutang awal
+  sisaHutang  Float         // sisa yang belum dibayar
+  tanggal     DateTime      // tanggal hutang terjadi
+  jatuhTempo  DateTime?     // tanggal jatuh tempo (opsional)
+  status      HutangStatus  @default(BELUM_LUNAS)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  payments    HutangPayment[]
+
+  @@index([status])
+  @@index([tanggal])
+  @@index([jenis])
+}
+
+model HutangPayment {
+  id        String   @id @default(cuid())
+  hutangId  String
+  hutang    Hutang   @relation(fields: [hutangId], references: [id], onDelete: Cascade)
+  jumlah    Float
+  tanggal   DateTime
+  catatan   String?  @default("")
+  createdAt DateTime @default(now())
+
+  @@index([hutangId])
+  @@index([tanggal])
+}
+
 model InventoryItem {
   id        String             @id @default(cuid())
   name      String

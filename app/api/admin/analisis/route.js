@@ -67,6 +67,8 @@ export async function GET(req) {
     kasirMonth,
     ingredientPurchases,
     ingredientUsageItems,
+    hutangBulanIni,
+    hutangBelumLunas,
   ] = await Promise.all([
     prisma.transaction.aggregate({ where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true, discountAmount: true, voucherDiscount: true, memberDiscount: true }, _count: true }),
     prisma.transaction.aggregate({ where: { createdAt: { gte: prevStart, lte: prevEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true }),
@@ -115,6 +117,8 @@ export async function GET(req) {
     prisma.transaction.aggregate({ where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null, memberId: { not: null } }, _sum: { total: true }, _count: true }),
 
     prisma.transaction.groupBy({ by: ['cashierId'], where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true, orderBy: { _sum: { total: 'desc' } }, take: 5 }),
+    prisma.hutang.findMany({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, include: { payments: true }, orderBy: { tanggal: 'asc' } }),
+    prisma.hutang.findMany({ where: { status: 'BELUM_LUNAS' }, select: { jenis: true, sisaHutang: true } }),
 
     prisma.expenseDetail.findMany({
       where: {
@@ -191,6 +195,32 @@ export async function GET(req) {
     const prevExpTotal = expPrev._sum.total || 0
     kasAwal = prevKasAwal + prevRevTotal - prevExpTotal
   }
+
+  // Hutang bulan ini
+  const hutangMasuk = hutangBulanIni.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)
+  const piutangMasuk = hutangBulanIni.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.jumlah, 0)
+  const totalSisaHutang = hutangBelumLunas.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.sisaHutang, 0)
+  const totalSisaPiutang = hutangBelumLunas.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.sisaHutang, 0)
+  // Pembayaran hutang yang dilakukan bulan ini (kas keluar)
+  const bayarHutangBulanIni = hutangBulanIni.flatMap(h => h.payments)
+    .filter(p => new Date(p.tanggal) >= monthStart && new Date(p.tanggal) <= monthEnd)
+    .reduce((s, p) => s + p.jumlah, 0)
+  // Penerimaan piutang bulan ini (kas masuk)
+  const terimapiutangBulanIni = hutangBulanIni.flatMap(h => h.payments)
+    .filter(p => new Date(p.tanggal) >= monthStart && new Date(p.tanggal) <= monthEnd)
+    .reduce((s, p) => s + p.jumlah, 0)
+
+  const hutangSummary = {
+    bulanIni: hutangBulanIni.map(h => ({ ...h, payments: h.payments })),
+    totalHutangBulan: hutangMasuk,
+    totalPiutangBulan: piutangMasuk,
+    sisaHutangTotal: totalSisaHutang,
+    sisaPiutangTotal: totalSisaPiutang,
+    countBelumLunas: hutangBelumLunas.length,
+  }
+
+  // Kas: hutang mengurangi kas (kewajiban), piutang menambah kas (aset)
+  const kasAkhir = kasAwal + totalRevMonth - totalExpMonth - totalSisaHutang + totalSisaPiutang
 
   // Absensi per karyawan
   const absensiSummary = {}
@@ -306,7 +336,7 @@ export async function GET(req) {
       voucherDiscount: txMonth._sum.voucherDiscount || 0,
       memberDiscount: txMonth._sum.memberDiscount || 0,
     },
-    kas: { kasAwal, kasAkhir: kasAwal + totalRevMonth - totalExpMonth, totalRevMonth, totalExpMonth },
+    kas: { kasAwal, kasAkhir, totalRevMonth, totalExpMonth, totalSisaHutang, totalSisaPiutang },
     dailyChart,
     monthlyChart,
     topProductsMonth: topProductsMonth.map(p => ({ name: p.name, qty: p._sum.qty || 0, revenue: p._sum.subtotal || 0 })),
@@ -324,6 +354,7 @@ export async function GET(req) {
     memberTx: { total: memberTxMonth._sum.total || 0, count: memberTxMonth._count },
     kasirPerformance: kasirMonth.map(k => ({ name: kasirUsers.find(u => u.id === k.cashierId)?.name || '-', total: k._sum.total || 0, count: k._count })),
     ingredientAnalysis,
+    hutang: hutangSummary,
     months: MONTHS,
   })
 }
