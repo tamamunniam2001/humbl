@@ -633,7 +633,7 @@ export default function AnalisisPage() {
     setLoading(true)
     api.get(`/admin/analisis?month=${m}&year=${y}`)
       .then(r => setData(r.data))
-      .catch(e => { console.error('Analisis error:', e); alert('Gagal memuat data analisis: ' + (e.response?.data?.message || e.message)) })
+      .catch(e => { console.error('Analisis error:', e); alert('Error: ' + (e.response?.data?.message || e.message)) })
       .finally(() => setLoading(false))
   }, [])
 

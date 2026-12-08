@@ -49,6 +49,7 @@ export async function GET(req) {
 
   const MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']
 
+  try {
   const [
     txMonth, txPrev, txYear, txToday,
     expMonth, expPrev, expYear, expToday,
@@ -350,4 +351,8 @@ export async function GET(req) {
     hutang: hutangSummary,
     months: MONTHS,
   })
+  } catch (e) {
+    console.error('ANALISIS ERROR:', e)
+    return NextResponse.json({ message: e.message, stack: e.stack }, { status: 500 })
+  }
 }
