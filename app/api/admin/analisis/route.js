@@ -66,10 +66,10 @@ export async function GET(req) {
     voucherMonth,
     memberTxMonth,
     kasirMonth,
-    ingredientPurchases,
-    ingredientUsageItems,
     hutangBulanIni,
     hutangBelumLunas,
+    ingredientPurchases,
+    ingredientUsageItems,
   ] = await Promise.all([
     prisma.transaction.aggregate({ where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true, discountAmount: true, voucherDiscount: true, memberDiscount: true }, _count: true }),
     prisma.transaction.aggregate({ where: { createdAt: { gte: prevStart, lte: prevEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true }),
