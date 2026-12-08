@@ -53,12 +53,12 @@ export async function GET(req) {
     txMonth, txPrev, txYear, txToday,
     expMonth, expPrev, expYear, expToday,
     topProductsMonth, topProductsYear,
-    allTxMonth,
+    allTxMonth, allTxYear,
     expCatMonth, expCatYear,
     expDetailMonth,
     payMethodMonth, payMethodYear,
     salesCatMonth, salesCatYear,
-    monthlyChartRaw, _unusedAllExpYear,
+    _unusedMonthlyChart, allExpYear,
     absensiMonth,
     wasteMonth,
     kasData,
@@ -84,6 +84,7 @@ export async function GET(req) {
     prisma.orderItem.groupBy({ by: ['name'], where: { name: { not: null }, transaction: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null } }, _sum: { qty: true, subtotal: true }, orderBy: { _sum: { subtotal: 'desc' } }, take: 10 }),
 
     prisma.transaction.findMany({ where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, select: { total: true, createdAt: true }, orderBy: { createdAt: 'asc' } }),
+    prisma.transaction.findMany({ where: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null }, select: { total: true, createdAt: true } }),
 
     prisma.expenseDetail.findMany({ where: { expense: { date: { gte: monthStart, lte: monthEnd } } }, select: { category: true, subtotal: true, expenseItem: { select: { category: true } } } }),
     prisma.expenseDetail.findMany({ where: { expense: { date: { gte: yearStart, lte: yearEnd } } }, select: { category: true, subtotal: true, expenseItem: { select: { category: true } } } }),
@@ -96,15 +97,9 @@ export async function GET(req) {
     prisma.orderItem.groupBy({ by: ['category'], where: { transaction: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null } }, _sum: { subtotal: true, qty: true }, orderBy: { _sum: { subtotal: 'desc' } } }),
     prisma.orderItem.groupBy({ by: ['category'], where: { transaction: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null } }, _sum: { subtotal: true, qty: true }, orderBy: { _sum: { subtotal: 'desc' } } }),
 
-    // monthly chart: aggregate per bulan langsung dari Prisma
-    Promise.all(Array.from({ length: 12 }, (_, m) => {
-      const { start: s, end: e } = getCutoff(reqYear, m)
-      return Promise.all([
-        prisma.transaction.aggregate({ where: { createdAt: { gte: s, lte: e }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true } }),
-        prisma.expense.aggregate({ where: { date: { gte: s, lte: e } }, _sum: { total: true } }),
-      ]).then(([tx, exp]) => ({ month: MONTHS[m], revenue: tx._sum.total || 0, expense: exp._sum.total || 0, laba: (tx._sum.total || 0) - (exp._sum.total || 0) }))
-    })),
-    Promise.resolve([]), // placeholder allExpYear (tidak dipakai lagi)
+    // monthly chart: pakai data yearlyTx & yearlyExp yang sudah di-fetch
+    Promise.resolve(null), // placeholder monthlyChartRaw (dihitung dari yearlyTxRaw nanti)
+    prisma.expense.findMany({ where: { date: { gte: yearStart, lte: yearEnd } }, select: { total: true, date: true } }),
 
     prisma.attendance.findMany({ where: { date: { gte: monthStart, lte: monthEnd } }, include: { employee: { select: { name: true } } }, orderBy: { date: 'desc' } }),
 
@@ -161,8 +156,13 @@ export async function GET(req) {
     cur.setTime(cur.getTime() + 24 * 60 * 60 * 1000)
   }
 
-  // Monthly chart sudah dihitung langsung dari Prisma per bulan
-  const monthlyChart = monthlyChartRaw
+  // Monthly chart: hitung dari allTxYear dan allExpYear
+  const monthlyChart = Array.from({ length: 12 }, (_, m) => {
+    const { start: s, end: e } = getCutoff(reqYear, m)
+    const rev = allTxYear.filter(t => t.createdAt >= s && t.createdAt <= e).reduce((sum, t) => sum + t.total, 0)
+    const exp = allExpYear.filter(ex => ex.date >= s && ex.date <= e).reduce((sum, ex) => sum + ex.total, 0)
+    return { month: MONTHS[m], revenue: rev, expense: exp, laba: rev - exp }
+  })
 
   const totalRevMonth = txMonth._sum.total || 0
   const totalRevPrev = txPrev._sum.total || 0

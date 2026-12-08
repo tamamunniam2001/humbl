@@ -633,7 +633,7 @@ export default function AnalisisPage() {
     setLoading(true)
     api.get(`/admin/analisis?month=${m}&year=${y}`)
       .then(r => setData(r.data))
-      .catch(console.error)
+      .catch(e => { console.error('Analisis error:', e); alert('Gagal memuat data analisis: ' + (e.response?.data?.message || e.message)) })
       .finally(() => setLoading(false))
   }, [])
 
@@ -645,7 +645,7 @@ export default function AnalisisPage() {
       const m = r.data.currentMonthIndex
       const y = r.data.currentYear
       setMonth(m); setYear(y); load(m, y)
-    }).catch(console.error)
+    }).catch(e => { console.error('Dashboard error:', e); setMonth(new Date().getMonth()); setYear(new Date().getFullYear()) })
   }, [])
 
   if (!data || month === null) return (
