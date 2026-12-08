@@ -760,7 +760,7 @@ export default function AnalisisPage() {
               </div>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'14px', marginBottom:'20px' }}>
                 <KpiCard label="Rata-rata/Hari" value={fmt(Math.round(kpi.avgDailySales))} sub={`${kpi.daysWithSales} hari aktif`} color="#8B5CF6" />
-                <KpiCard label="Kas Akhir Bulan" value={fmt(kas.kasAkhir)} sub={`Hutang ${fmt(kas.totalSisaHutang)} · Piutang ${fmt(kas.totalSisaPiutang)}`} color={kas.kasAkhir >= 0 ? '#10B981' : '#EF4444'} />
+                <KpiCard label="Kas Akhir Bulan" value={fmt(kas.kasAkhir)} sub={`Hutang masuk ${fmt(kas.hutangMasuk)} · Piutang keluar ${fmt(kas.piutangMasuk)}`} color={kas.kasAkhir >= 0 ? '#10B981' : '#EF4444'} />
                 <KpiCard label="Transaksi Member" value={memberTx.count.toLocaleString('id-ID')} sub={fmt(memberTx.total)} color="#06B6D4" />
                 <KpiCard label="Waste Bulan Ini" value={fmt(waste.total)} sub={`${waste.count} catatan`} color="#F97316" />
               </div>
@@ -818,13 +818,15 @@ export default function AnalisisPage() {
                 <Card title="Ringkasan Kas" sub={`Periode ${periodLabel}`}>
                   {[
                     { label:'Kas Awal Bulan', value:kas.kasAwal, color:'#10B981' },
-                    { label:'Total Penjualan', value:kas.totalRevMonth, color:'#6366F1' },
-                    { label:'Total Pengeluaran', value:kas.totalExpMonth, color:'#EF4444' },
-                    { label:'Hutang Belum Lunas', value:-kas.totalSisaHutang, color:'#F97316' },
-                    { label:'Piutang Belum Lunas', value:kas.totalSisaPiutang, color:'#8B5CF6' },
+                    { label:'+ Total Penjualan', value:kas.totalRevMonth, color:'#6366F1' },
+                    { label:'- Total Pengeluaran', value:-kas.totalExpMonth, color:'#EF4444' },
+                    { label:'+ Hutang Baru (kas masuk)', value:kas.hutangMasuk, color:'#F59E0B' },
+                    { label:'- Piutang Baru (kas keluar)', value:-kas.piutangMasuk, color:'#8B5CF6' },
+                    { label:'- Bayar Hutang', value:-kas.bayarHutangBulanIni, color:'#F97316' },
+                    { label:'+ Terima Piutang', value:kas.terimapiutangBulanIni, color:'#06B6D4' },
                     { label:'Kas Akhir Bulan', value:kas.kasAkhir, color: kas.kasAkhir >= 0 ? '#10B981' : '#EF4444', bold:true },
                   ].map((row, i) => (
-                    <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'9px 0', borderBottom: i < 5 ? '1px solid #F1F5F9' : 'none' }}>
+                    <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'9px 0', borderBottom: i < 7 ? '1px solid #F1F5F9' : 'none' }}>
                       <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
                       <span style={{ fontSize:'13px', fontWeight:'700', color:row.color }}>{fmt(row.value)}</span>
                     </div>
@@ -1340,16 +1342,18 @@ export default function AnalisisPage() {
                   )}
                 </Card>
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px' }}>
-                  <Card title="Dampak ke Kas" sub="Hutang mengurangi, piutang menambah kas">
+                  <Card title="Dampak ke Kas" sub="Aliran kas dari hutang & piutang bulan ini">
                     {[
                       { label:'Kas Awal Bulan', value: kas.kasAwal, color:'#10B981' },
                       { label:'+ Total Penjualan', value: kas.totalRevMonth, color:'#6366F1' },
                       { label:'- Total Pengeluaran', value: -kas.totalExpMonth, color:'#EF4444' },
-                      { label:'- Sisa Hutang', value: -kas.totalSisaHutang, color:'#F97316' },
-                      { label:'+ Sisa Piutang', value: kas.totalSisaPiutang, color:'#8B5CF6' },
+                      { label:'+ Hutang Baru (kas masuk)', value: kas.hutangMasuk, color:'#F59E0B' },
+                      { label:'- Piutang Baru (kas keluar)', value: -kas.piutangMasuk, color:'#8B5CF6' },
+                      { label:'- Bayar Hutang', value: -kas.bayarHutangBulanIni, color:'#F97316' },
+                      { label:'+ Terima Piutang', value: kas.terimapiutangBulanIni, color:'#06B6D4' },
                       { label:'Kas Akhir Bulan', value: kas.kasAkhir, color: kas.kasAkhir >= 0 ? '#10B981' : '#EF4444', bold: true },
                     ].map((row, i) => (
-                      <div key={i} style={{ display:'flex', justifyContent:'space-between', padding:'8px 0', borderBottom: i < 5 ? '1px solid #F1F5F9' : 'none' }}>
+                      <div key={i} style={{ display:'flex', justifyContent:'space-between', padding:'8px 0', borderBottom: i < 7 ? '1px solid #F1F5F9' : 'none' }}>
                         <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
                         <span style={{ fontSize:'13px', fontWeight:'700', color: row.color }}>{fmt(row.value)}</span>
                       </div>

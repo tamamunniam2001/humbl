@@ -190,19 +190,25 @@ export async function GET(req) {
     kasAwal = prevKasAwal + prevRevTotal - prevExpTotal
   }
 
-  // Hutang bulan ini
+  // Hutang/piutang bulan ini
   const hutangMasuk = hutangBulanIni.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)
   const piutangMasuk = hutangBulanIni.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.jumlah, 0)
   const totalSisaHutang = hutangBelumLunas.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.sisaHutang, 0)
   const totalSisaPiutang = hutangBelumLunas.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.sisaHutang, 0)
-  // Pembayaran hutang yang dilakukan bulan ini (kas keluar)
-  const bayarHutangBulanIni = hutangBulanIni.flatMap(h => h.payments)
+  // Bayar hutang bulan ini = kas keluar; terima piutang bulan ini = kas masuk
+  const bayarHutangBulanIni = hutangBulanIni
+    .filter(h => h.jenis === 'HUTANG')
+    .flatMap(h => h.payments)
     .filter(p => new Date(p.tanggal) >= monthStart && new Date(p.tanggal) <= monthEnd)
     .reduce((s, p) => s + p.jumlah, 0)
-  // Penerimaan piutang bulan ini (kas masuk)
-  const terimapiutangBulanIni = hutangBulanIni.flatMap(h => h.payments)
+  const terimapiutangBulanIni = hutangBulanIni
+    .filter(h => h.jenis === 'PIUTANG')
+    .flatMap(h => h.payments)
     .filter(p => new Date(p.tanggal) >= monthStart && new Date(p.tanggal) <= monthEnd)
     .reduce((s, p) => s + p.jumlah, 0)
+
+  // kasAkhir: hutang baru = kas masuk, piutang baru = kas keluar, bayar hutang = kas keluar, terima piutang = kas masuk
+  const kasAkhir = kasAwal + totalRevMonth - totalExpMonth + hutangMasuk - piutangMasuk - bayarHutangBulanIni + terimapiutangBulanIni
 
   const hutangSummary = {
     bulanIni: hutangBulanIni.map(h => ({ ...h, payments: h.payments })),
@@ -211,10 +217,9 @@ export async function GET(req) {
     sisaHutangTotal: totalSisaHutang,
     sisaPiutangTotal: totalSisaPiutang,
     countBelumLunas: hutangBelumLunas.length,
+    bayarHutangBulanIni,
+    terimapiutangBulanIni,
   }
-
-  // Kas: hutang mengurangi kas (kewajiban), piutang menambah kas (aset)
-  const kasAkhir = kasAwal + totalRevMonth - totalExpMonth - totalSisaHutang + totalSisaPiutang
 
   // Absensi per karyawan
   const absensiSummary = {}
@@ -330,7 +335,7 @@ export async function GET(req) {
       voucherDiscount: txMonth._sum.voucherDiscount || 0,
       memberDiscount: txMonth._sum.memberDiscount || 0,
     },
-    kas: { kasAwal, kasAkhir, totalRevMonth, totalExpMonth, totalSisaHutang, totalSisaPiutang },
+    kas: { kasAwal, kasAkhir, totalRevMonth, totalExpMonth, hutangMasuk, piutangMasuk, bayarHutangBulanIni, terimapiutangBulanIni, totalSisaHutang, totalSisaPiutang },
     dailyChart,
     monthlyChart,
     topProductsMonth: topProductsMonth.map(p => ({ name: p.name, qty: p._sum.qty || 0, revenue: p._sum.subtotal || 0 })),
