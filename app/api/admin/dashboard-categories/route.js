@@ -39,7 +39,7 @@ export async function GET(req) {
     ? new Date(`${year}-12-19T23:59:59.999+07:00`)
     : new Date(`${year}-${pad(currMonth)}-19T23:59:59.999+07:00`)
 
-  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp] = await Promise.all([
+  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp, hutangBulanIni, hutangBelumLunas] = await Promise.all([
     prisma.orderItem.findMany({
       where: { transaction: { status: 'COMPLETED', deletedAt: null, createdAt: { gte: rangeStart, lte: rangeEnd } } },
       select: {
@@ -66,6 +66,11 @@ export async function GET(req) {
       where: { date: { gte: prevRangeStart, lte: prevRangeEnd } },
       _sum: { total: true },
     }) : Promise.resolve(null),
+    mode === 'month' ? prisma.hutang.findMany({
+      where: { tanggal: { gte: rangeStart, lte: rangeEnd } },
+      include: { payments: true },
+    }) : Promise.resolve([]),
+    prisma.hutang.findMany({ where: { status: 'BELUM_LUNAS' }, select: { jenis: true, sisaHutang: true } }),
   ])
 
   // Konversi UTC ke WIB — kembalikan month (0-11) dan date (1-31)
@@ -158,6 +163,20 @@ export async function GET(req) {
     }
   }
 
+  // Hutang/piutang
+  const hutangMasuk = hutangBulanIni.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)
+  const piutangMasuk = hutangBulanIni.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.jumlah, 0)
+  const bayarHutang = hutangBulanIni
+    .filter(h => h.jenis === 'HUTANG').flatMap(h => h.payments)
+    .filter(p => new Date(p.tanggal) >= rangeStart && new Date(p.tanggal) <= rangeEnd)
+    .reduce((s, p) => s + p.jumlah, 0)
+  const terimaPiutang = hutangBulanIni
+    .filter(h => h.jenis === 'PIUTANG').flatMap(h => h.payments)
+    .filter(p => new Date(p.tanggal) >= rangeStart && new Date(p.tanggal) <= rangeEnd)
+    .reduce((s, p) => s + p.jumlah, 0)
+  const sisaHutangTotal = hutangBelumLunas.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.sisaHutang, 0)
+  const sisaPiutangTotal = hutangBelumLunas.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.sisaHutang, 0)
+
   return NextResponse.json({
     cols,
     salesTable,
@@ -165,6 +184,7 @@ export async function GET(req) {
     salesTotals: colTotals(salesTable),
     expTotals: colTotals(expTable),
     kasAwal,
+    hutang: { hutangMasuk, piutangMasuk, bayarHutang, terimaPiutang, sisaHutangTotal, sisaPiutangTotal },
     mode,
     month,
     year,

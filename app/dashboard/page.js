@@ -42,7 +42,8 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
   const grandSalesTotal = Object.values(salesTotals).reduce((s, v) => s + v, 0)
   const grandExpTotal = Object.values(expTotals).reduce((s, v) => s + v, 0)
   const grandLaba = grandSalesTotal - grandExpTotal
-  const kasAkhir = kasAwal + grandSalesTotal - grandExpTotal
+  const h = catData.hutang || {}
+  const kasAkhir = kasAwal + grandSalesTotal - grandExpTotal + (h.hutangMasuk||0) - (h.piutangMasuk||0) - (h.bayarHutang||0) + (h.terimaPiutang||0)
 
   const colLabels = cols.map(c => c.label)
   const colKeys = cols.map(c => c.key)
@@ -469,16 +470,16 @@ export default function DashboardPage() {
 
           {/* ── 3. Kas Bulanan Summary ── */}
           {catData && filterMode === 'month' && (() => {
-            const { kasAwal = 0, salesTotals = {}, expTotals = {} } = catData
+            const { kasAwal = 0, salesTotals = {}, expTotals = {}, hutang: h = {} } = catData
             const totalSales = Object.values(salesTotals).reduce((s, v) => s + v, 0)
             const totalExp = Object.values(expTotals).reduce((s, v) => s + v, 0)
-            const kasAkhir = kasAwal + totalSales - totalExp
+            const kasAkhir = kasAwal + totalSales - totalExp + (h.hutangMasuk||0) - (h.piutangMasuk||0) - (h.bayarHutang||0) + (h.terimaPiutang||0)
             return (
               <div style={{ background: '#fff', borderRadius: '20px', padding: '20px 24px', border: '1px solid #E2E8F8', boxShadow: '0 2px 16px rgba(15,23,41,0.06)', marginBottom: '20px' }}>
                 <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#0F1729', marginBottom: '16px' }}>
                   Kas Bulanan — {MONTHS[filterMonth ?? data.currentMonthIndex]} {year}
                 </h2>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '12px' }}>
                   {[
                     { label: 'Kas Awal Bulan', value: kasAwal, color: '#10B981', bg: '#ECFDF5' },
                     { label: 'Total Penjualan', value: totalSales, color: '#6366F1', bg: '#EFF4FF' },
@@ -491,6 +492,21 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
+                {(h.hutangMasuk > 0 || h.piutangMasuk > 0 || h.bayarHutang > 0 || h.terimaPiutang > 0) && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
+                    {[
+                      { label: '+ Hutang Baru', value: h.hutangMasuk||0, color: '#F59E0B', bg: '#FFFBEB' },
+                      { label: '- Piutang Baru', value: h.piutangMasuk||0, color: '#8B5CF6', bg: '#F5F3FF' },
+                      { label: '- Bayar Hutang', value: h.bayarHutang||0, color: '#F97316', bg: '#FFF7ED' },
+                      { label: '+ Terima Piutang', value: h.terimaPiutang||0, color: '#06B6D4', bg: '#ECFEFF' },
+                    ].map(({ label, value, color, bg }) => (
+                      <div key={label} style={{ background: bg, borderRadius: '10px', padding: '10px 14px' }}>
+                        <div style={{ fontSize: '10px', color: '#8896B3', fontWeight: '600', marginBottom: '4px' }}>{label}</div>
+                        <div style={{ fontSize: '13px', fontWeight: '700', color }}>{fmt(value)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )
           })()}
