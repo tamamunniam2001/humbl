@@ -135,13 +135,6 @@ export async function GET(req) {
       where: { transaction: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, productId: { not: null } },
       select: { qty: true, product: { select: { ingredients: { select: { qty: true, ingredient: { select: { name: true, unit: true, packSize: true, price: true } } } } } } },
     }),
-
-    // Neraca
-    prisma.transaction.aggregate({ where: { status: 'PENDING', deletedAt: null }, _sum: { total: true }, _count: true }),
-    prisma.operationalSaldoLedger.findFirst({ where: { roleKey: 'operasional' }, orderBy: { createdAt: 'desc' }, select: { balanceAfter: true } }),
-    prisma.inventoryItem.findMany({ select: { name: true, qty: true, satuan: true, category: true } }),
-    prisma.expenseDetail.findMany({ where: { expense: { date: { gte: yearStart, lte: yearEnd } }, category: 'Persediaan' }, select: { name: true, qty: true, isi: true, harga: true, subtotal: true } }),
-    prisma.monthlyKas.findMany({ orderBy: [{ year: 'desc' }, { month: 'desc' }], take: 1 }),
   ])
 
   const kasirIds = kasirMonth.map(k => k.cashierId)
