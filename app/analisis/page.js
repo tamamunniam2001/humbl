@@ -795,6 +795,14 @@ export default function AnalisisPage() {
                   </BarChart>
                 </ResponsiveContainer>
               </Card>
+              {hutang && (
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'14px', marginBottom:'20px' }}>
+                  <KpiCard label="Hutang Baru" value={fmt(hutang.totalHutangBulan)} sub={`${hutang.bulanIni.filter(h=>h.jenis==='HUTANG').length} item · kas masuk`} color="#F59E0B" />
+                  <KpiCard label="Piutang Baru" value={fmt(hutang.totalPiutangBulan)} sub={`${hutang.bulanIni.filter(h=>h.jenis==='PIUTANG').length} item · kas keluar`} color="#8B5CF6" />
+                  <KpiCard label="Sisa Hutang" value={fmt(hutang.sisaHutangTotal)} sub={`${hutang.countBelumLunas} belum lunas`} color="#EF4444" />
+                  <KpiCard label="Sisa Piutang" value={fmt(hutang.sisaPiutangTotal)} sub="Piutang aktif" color="#10B981" />
+                </div>
+              )}
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px', marginBottom:'20px' }}>
                 <Card title="Metode Pembayaran" sub="Bulan ini">
                   <div style={{ display:'flex', flexDirection:'column', gap:'10px' }}>
