@@ -327,6 +327,7 @@ export default function DashboardPage() {
   const [time, setTime] = useState('')
   const [filterMonth, setFilterMonth] = useState(null)
   const [filterMode, setFilterMode] = useState('month')
+  const [selectedYear, setSelectedYear] = useState(null)
   const pathname = usePathname()
 
   const loadCat = useCallback((month, mode, year) => {
@@ -345,6 +346,7 @@ export default function DashboardPage() {
       const m = r.data.currentMonthIndex
       const y = r.data.currentYear
       setFilterMonth(m)
+      setSelectedYear(y)
       loadCat(m, 'month', y)
     }).catch(console.error)
 
@@ -364,7 +366,9 @@ export default function DashboardPage() {
 
   const dailyChart = data.dailyChart || []
   const monthlyChart = data.monthlyChart || []
-  const year = data.currentYear || new Date().getFullYear()
+  const year = selectedYear || data.currentYear || new Date().getFullYear()
+  const curYear = new Date().getFullYear()
+  const yearOptions = [curYear - 2, curYear - 1, curYear, curYear + 1]
   const totalExpMonth = dailyChart.reduce((s, d) => s + (d.expense || 0), 0)
 
   function handleChangeMonth(m) {
@@ -375,6 +379,10 @@ export default function DashboardPage() {
   function handleChangeMode(mode) {
     setFilterMode(mode)
     loadCat(filterMonth, mode, year)
+  }
+  function handleChangeYear(y) {
+    setSelectedYear(y)
+    loadCat(filterMonth, filterMode, y)
   }
 
   const cardStyle = { background: '#fff', borderRadius: '20px', padding: '28px', border: '1px solid #E2E8F8', boxShadow: '0 2px 16px rgba(15,23,41,0.06)', marginBottom: '20px' }
@@ -388,9 +396,19 @@ export default function DashboardPage() {
             <div className="topbar-title">Dashboard</div>
             <div className="topbar-sub">{time}</div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', background: '#ECFDF5', padding: '7px 14px', borderRadius: '10px', border: '1px solid #A7F3D0' }}>
-            <div style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10B981', boxShadow: '0 0 6px #10B981' }} />
-            <span style={{ fontSize: '12px', fontWeight: '600', color: '#10B981' }}>Live</span>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '4px', background: '#F1F5F9', borderRadius: '9px', padding: '3px' }}>
+              {yearOptions.map(y => (
+                <button key={y} onClick={() => handleChangeYear(y)}
+                  style={{ padding: '4px 12px', borderRadius: '7px', border: 'none', background: year === y ? '#fff' : 'transparent', color: year === y ? '#6366F1' : '#8896B3', fontSize: '12px', fontWeight: year === y ? '700' : '500', cursor: 'pointer', fontFamily: 'inherit', boxShadow: year === y ? '0 1px 4px rgba(0,0,0,0.08)' : 'none', transition: 'all 0.15s' }}>
+                  {y}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', background: '#ECFDF5', padding: '7px 14px', borderRadius: '10px', border: '1px solid #A7F3D0' }}>
+              <div style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10B981', boxShadow: '0 0 6px #10B981' }} />
+              <span style={{ fontSize: '12px', fontWeight: '600', color: '#10B981' }}>Live</span>
+            </div>
           </div>
         </div>
 

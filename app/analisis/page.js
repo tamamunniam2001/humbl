@@ -638,7 +638,7 @@ export default function AnalisisPage() {
   }, [])
 
   const curYear = new Date().getFullYear()
-  const yearOptions = [curYear - 2, curYear - 1, curYear]
+  const yearOptions = [curYear - 2, curYear - 1, curYear, curYear + 1]
 
   useEffect(() => {
     api.get('/admin/dashboard').then(r => {
