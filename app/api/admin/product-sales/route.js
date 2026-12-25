@@ -102,7 +102,7 @@ export async function GET(req) {
     ...(nullOnly ? { OR: [{ name: null }, { name: '' }] } : {}),
     ...(categoryFilter ? { OR: categoryFilter === 'Lainnya'
       ? [
-          { productId: null, OR: [{ category: null }, { category: '' }] },
+          { productId: null, OR: [{ category: null }, { category: '' }, { category: 'Lainnya' }] },
           { product: { categoryId: null } },
         ]
       : [
