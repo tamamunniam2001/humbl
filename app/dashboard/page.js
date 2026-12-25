@@ -25,7 +25,7 @@ const DualTooltip = ({ active, payload, label }) => {
 }
 
 // ── Tabel Rekap ──
-function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeMode, year, currentMonthIndex }) {
+function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeMode, year, onChangeYear, currentMonthIndex }) {
   const [editKas, setEditKas] = useState(false)
   const [kasInput, setKasInput] = useState('')
   const [savingKas, setSavingKas] = useState(false)
@@ -152,6 +152,14 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
           >
             {MONTHS.map((m, i) => <option key={i} value={i}>{m}</option>)}
           </select>
+          <div style={{ display: 'flex', gap: '3px', background: '#F1F5F9', borderRadius: '9px', padding: '3px' }}>
+            {[new Date().getFullYear() - 2, new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1].map(y => (
+              <button key={y} onClick={() => onChangeYear(y)}
+                style={{ padding: '4px 10px', borderRadius: '7px', border: 'none', background: year === y ? '#6366F1' : 'transparent', color: year === y ? '#fff' : '#8896B3', fontSize: '12px', fontWeight: year === y ? '700' : '500', cursor: 'pointer', fontFamily: 'inherit', boxShadow: year === y ? '0 1px 4px rgba(0,0,0,0.08)' : 'none', transition: 'all 0.15s' }}>
+                {y}
+              </button>
+            ))}
+          </div>
           <button
             onClick={() => onChangeMode(filterMode === 'year' ? 'month' : 'year')}
             style={{
@@ -162,7 +170,7 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
               fontSize: '12px', fontWeight: '600', fontFamily: 'inherit',
               cursor: 'pointer', transition: 'all 0.15s',
             }}
-          >{year}</button>
+          >{filterMode === 'year' ? 'Tahunan' : 'Bulanan'}</button>
         </div>
       </div>
 
@@ -536,6 +544,7 @@ export default function DashboardPage() {
             filterMode={filterMode}
             onChangeMonth={handleChangeMonth}
             onChangeMode={handleChangeMode}
+            onChangeYear={handleChangeYear}
             year={year}
             currentMonthIndex={data.currentMonthIndex}
           />
