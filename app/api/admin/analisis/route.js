@@ -326,6 +326,18 @@ export async function GET(req) {
   }
   const persediaanList = Object.values(persediaanMap).sort((a, b) => b.subtotal - a.subtotal)
 
+  // Merge salesCat: gabungkan null/kosong ke 'Lainnya', hilangkan entry total=0
+  const mergeSalesCat = (rows) => {
+    const acc = {}
+    rows.forEach(c => {
+      const key = (c.category && c.category.trim()) ? c.category.trim() : 'Lainnya'
+      if (!acc[key]) acc[key] = { category: key, total: 0, qty: 0 }
+      acc[key].total += c._sum.subtotal || 0
+      acc[key].qty += c._sum.qty || 0
+    })
+    return Object.values(acc).filter(c => c.total > 0).sort((a, b) => b.total - a.total)
+  }
+
   return NextResponse.json({
     period: {
       month: reqMonth, year: reqYear, monthName: MONTHS[reqMonth],
@@ -357,8 +369,8 @@ export async function GET(req) {
     expenseDetails: { persediaan: persediaanList, lainnya: nonPersediaan },
     payMethodMonth: payMethodMonth.map(p => ({ method: p.payMethod, total: p._sum.total || 0, count: p._count })),
     payMethodYear: payMethodYear.map(p => ({ method: p.payMethod, total: p._sum.total || 0, count: p._count })),
-    salesCatMonth: salesCatMonth.map(c => ({ category: c.category || 'Lainnya', total: c._sum.subtotal || 0, qty: c._sum.qty || 0 })),
-    salesCatYear: salesCatYear.map(c => ({ category: c.category || 'Lainnya', total: c._sum.subtotal || 0, qty: c._sum.qty || 0 })),
+    salesCatMonth: mergeSalesCat(salesCatMonth),
+    salesCatYear: mergeSalesCat(salesCatYear),
     absensiSummary,
     waste: { total: wasteMonth._sum.total || 0, count: wasteMonth._count },
     voucher: { discount: voucherMonth._sum.voucherDiscount || 0, count: voucherMonth._count },
