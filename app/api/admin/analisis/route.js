@@ -82,8 +82,8 @@ export async function GET(req) {
     prisma.expense.aggregate({ where: { date: { gte: yearStart, lte: yearEnd } }, _sum: { total: true } }),
     prisma.expense.aggregate({ where: { date: { gte: todayStart, lte: todayEnd } }, _sum: { total: true } }),
 
-    prisma.orderItem.groupBy({ by: ['name'], where: { name: { not: null }, transaction: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null } }, _sum: { qty: true, subtotal: true }, orderBy: { _sum: { subtotal: 'desc' } } }),
-    prisma.orderItem.groupBy({ by: ['name'], where: { name: { not: null }, transaction: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null } }, _sum: { qty: true, subtotal: true }, orderBy: { _sum: { subtotal: 'desc' } }, take: 10 }),
+    prisma.orderItem.findMany({ where: { name: { not: null }, transaction: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null } }, select: { name: true, qty: true, subtotal: true } }),
+    prisma.orderItem.findMany({ where: { name: { not: null }, transaction: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null } }, select: { name: true, qty: true, subtotal: true } }),
 
     prisma.transaction.findMany({ where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, select: { total: true, createdAt: true }, orderBy: { createdAt: 'asc' } }),
     prisma.transaction.findMany({ where: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null }, select: { total: true, createdAt: true } }),
@@ -339,6 +339,19 @@ export async function GET(req) {
     return Object.values(acc).filter(c => c.total > 0).sort((a, b) => b.total - a.total)
   }
 
+  // Aggregate top products dari raw findMany
+  const aggregateTopProducts = (rows, limit) => {
+    const acc = {}
+    rows.forEach(item => {
+      const key = item.name.trim()
+      if (!key) return
+      if (!acc[key]) acc[key] = { name: key, qty: 0, revenue: 0 }
+      acc[key].qty += item.qty || 0
+      acc[key].revenue += item.subtotal || 0
+    })
+    return Object.values(acc).sort((a, b) => b.revenue - a.revenue).slice(0, limit || undefined)
+  }
+
   return NextResponse.json({
     period: {
       month: reqMonth, year: reqYear, monthName: MONTHS[reqMonth],
@@ -363,8 +376,8 @@ export async function GET(req) {
     kas: { kasAwal, kasAkhir, totalRevMonth, totalExpMonth, hutangMasuk, piutangMasuk, bayarHutangBulanIni, terimapiutangBulanIni, totalSisaHutang, totalSisaPiutang },
     dailyChart,
     monthlyChart,
-    topProductsMonth: topProductsMonth.map(p => ({ name: p.name, qty: p._sum.qty || 0, revenue: p._sum.subtotal || 0 })),
-    topProductsYear: topProductsYear.map(p => ({ name: p.name, qty: p._sum.qty || 0, revenue: p._sum.subtotal || 0 })),
+    topProductsMonth: aggregateTopProducts(topProductsMonth),
+    topProductsYear: aggregateTopProducts(topProductsYear, 10),
     expCatMonth: mergeCat(expCatMonth),
     expCatYear: mergeCat(expCatYear),
     expenseDetails: { persediaan: persediaanList, lainnya: nonPersediaan },
