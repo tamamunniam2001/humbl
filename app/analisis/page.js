@@ -870,12 +870,13 @@ export default function AnalisisPage() {
               </Card>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px', marginBottom:'20px' }}>
                 <Card title="Penjualan per Kategori" sub="Bulan ini">
-                  <ResponsiveContainer width="100%" height={200}>
+                  <ResponsiveContainer width="100%" height={260}>
                     <PieChart>
-                      <Pie data={salesCatMonth} dataKey="total" nameKey="category" cx="50%" cy="50%" outerRadius={75} label={({ category, percent }) => `${category} ${(percent*100).toFixed(0)}%`} labelLine={false} fontSize={10}>
+                      <Pie data={salesCatMonth} dataKey="total" nameKey="category" cx="50%" cy="45%" outerRadius={80} labelLine={false}>
                         {salesCatMonth.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                       </Pie>
-                      <Tooltip formatter={v => fmt(v)} />
+                      <Tooltip formatter={(v, name) => [fmt(v), name]} />
+                      <Legend wrapperStyle={{ fontSize:'11px' }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </Card>
@@ -1126,12 +1127,12 @@ export default function AnalisisPage() {
               </div>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px', marginBottom:'20px' }}>
                 <Card title="Penjualan per Kategori Produk" sub="Bulan ini">
-                  <ResponsiveContainer width="100%" height={220}>
+                  <ResponsiveContainer width="100%" height={260}>
                     <PieChart>
-                      <Pie data={salesCatMonth} dataKey="total" nameKey="category" cx="50%" cy="50%" outerRadius={75} label={({ category, percent }) => percent > 0.02 ? `${category} ${(percent*100).toFixed(0)}%` : ''} labelLine={false} fontSize={10}>
+                      <Pie data={salesCatMonth} dataKey="total" nameKey="category" cx="50%" cy="45%" outerRadius={80} labelLine={false}>
                         {salesCatMonth.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                       </Pie>
-                      <Tooltip formatter={v => fmt(v)} />
+                      <Tooltip formatter={(v, name) => [fmt(v), name]} />
                       <Legend wrapperStyle={{ fontSize:'11px' }} />
                     </PieChart>
                   </ResponsiveContainer>
