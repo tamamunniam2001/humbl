@@ -39,7 +39,7 @@ export async function GET(req) {
     ? new Date(`${year}-12-19T23:59:59.999+07:00`)
     : new Date(`${year}-${pad(currMonth)}-19T23:59:59.999+07:00`)
 
-  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp, hutangBulanIni, hutangBelumLunas] = await Promise.all([
+  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp, prevHutangBulan, hutangBulanIni, hutangBelumLunas] = await Promise.all([
     prisma.orderItem.findMany({
       where: { transaction: { status: 'COMPLETED', deletedAt: null, createdAt: { gte: rangeStart, lte: rangeEnd } } },
       select: {
@@ -66,6 +66,10 @@ export async function GET(req) {
       where: { date: { gte: prevRangeStart, lte: prevRangeEnd } },
       _sum: { total: true },
     }) : Promise.resolve(null),
+    mode === 'month' ? prisma.hutang.findMany({
+      where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
+      include: { payments: true },
+    }) : Promise.resolve([]),
     mode === 'month' ? prisma.hutang.findMany({
       where: { tanggal: { gte: rangeStart, lte: rangeEnd } },
       include: { payments: true },
@@ -152,14 +156,24 @@ export async function GET(req) {
     if (savedKas != null) {
       kasAwal = savedKas.kasAwal
     } else {
-      // Auto: hitung dari kasAkhir bulan sebelumnya
+      // Auto: hitung dari kasAkhir bulan sebelumnya (include hutang/piutang)
       const prevMonthIdx = month === 0 ? 11 : month - 1
       const prevMonthYear = month === 0 ? year - 1 : year
       const prevKasRow = kasData.find(k => k.month === prevMonthIdx && k.year === prevMonthYear)
       const prevKasAwal = prevKasRow?.kasAwal ?? 0
       const prevSalesTotal = prevMonthSales?._sum?.total || 0
       const prevExpTotal = prevMonthExp?._sum?.total || 0
-      kasAwal = prevKasAwal + prevSalesTotal - prevExpTotal
+      const prevHutangMasuk = prevHutangBulan.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)
+      const prevPiutangMasuk = prevHutangBulan.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.jumlah, 0)
+      const prevBayarHutang = prevHutangBulan
+        .filter(h => h.jenis === 'HUTANG').flatMap(h => h.payments)
+        .filter(p => new Date(p.tanggal) >= prevRangeStart && new Date(p.tanggal) <= prevRangeEnd)
+        .reduce((s, p) => s + p.jumlah, 0)
+      const prevTerimaPiutang = prevHutangBulan
+        .filter(h => h.jenis === 'PIUTANG').flatMap(h => h.payments)
+        .filter(p => new Date(p.tanggal) >= prevRangeStart && new Date(p.tanggal) <= prevRangeEnd)
+        .reduce((s, p) => s + p.jumlah, 0)
+      kasAwal = prevKasAwal + prevSalesTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang
     }
   }
 

@@ -760,9 +760,9 @@ export default function AnalisisPage() {
               </div>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'14px', marginBottom:'20px' }}>
                 <KpiCard label="Rata-rata/Hari" value={fmt(Math.round(kpi.avgDailySales))} sub={`${kpi.daysWithSales} hari aktif`} color="#8B5CF6" />
-                <KpiCard label="Kas Akhir Bulan" value={fmt(kas.kasAkhir)} sub={`Hutang masuk ${fmt(kas.hutangMasuk)} · Piutang keluar ${fmt(kas.piutangMasuk)}`} color={kas.kasAkhir >= 0 ? '#10B981' : '#EF4444'} />
+                <KpiCard label="Kas Akhir Bulan" value={fmt(kas.kasAkhir)} sub={`Kas awal ${fmt(kas.kasAwal)} · Hutang masuk ${fmt(kas.hutangMasuk)}`} color={kas.kasAkhir >= 0 ? '#10B981' : '#EF4444'} />
                 <KpiCard label="Transaksi Member" value={memberTx.count.toLocaleString('id-ID')} sub={fmt(memberTx.total)} color="#06B6D4" />
-                <KpiCard label="Waste Bulan Ini" value={fmt(waste.total)} sub={`${waste.count} catatan`} color="#F97316" />
+                <KpiCard label="Voucher" value={voucher.count.toLocaleString('id-ID')} sub={`Hemat ${fmt(voucher.discount)}`} color="#F97316" />
               </div>
               <Card title="Tren Penjualan Harian" sub={periodLabel}>
                 <ResponsiveContainer width="100%" height={220}>
