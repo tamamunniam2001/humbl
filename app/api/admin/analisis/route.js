@@ -96,8 +96,8 @@ export async function GET(req) {
     prisma.transaction.groupBy({ by: ['payMethod'], where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true }),
     prisma.transaction.groupBy({ by: ['payMethod'], where: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true }),
 
-    prisma.orderItem.groupBy({ by: ['category'], where: { transaction: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null } }, _sum: { subtotal: true, qty: true }, orderBy: { _sum: { subtotal: 'desc' } } }),
-    prisma.orderItem.groupBy({ by: ['category'], where: { transaction: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null } }, _sum: { subtotal: true, qty: true }, orderBy: { _sum: { subtotal: 'desc' } } }),
+    prisma.orderItem.findMany({ where: { transaction: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null } }, select: { category: true, subtotal: true, product: { select: { category: { select: { name: true } } } } } }),
+    prisma.orderItem.findMany({ where: { transaction: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null } }, select: { category: true, subtotal: true, product: { select: { category: { select: { name: true } } } } } }),
 
     // monthly chart: pakai data yearlyTx & yearlyExp yang sudah di-fetch
     Promise.resolve(null), // placeholder monthlyChartRaw (dihitung dari yearlyTxRaw nanti)
@@ -326,14 +326,15 @@ export async function GET(req) {
   }
   const persediaanList = Object.values(persediaanMap).sort((a, b) => b.subtotal - a.subtotal)
 
-  // Merge salesCat: gabungkan null/kosong ke 'Lainnya', hilangkan entry total=0
+  // Merge salesCat: dari raw findMany, prioritas product.category.name → orderItem.category → 'Lainnya'
   const mergeSalesCat = (rows) => {
     const acc = {}
-    rows.forEach(c => {
-      const key = (c.category && c.category.trim()) ? c.category.trim() : 'Lainnya'
-      if (!acc[key]) acc[key] = { category: key, total: 0, qty: 0 }
-      acc[key].total += c._sum.subtotal || 0
-      acc[key].qty += c._sum.qty || 0
+    rows.forEach(item => {
+      const key = (item.product?.category?.name?.trim()) ||
+        (item.category && item.category.trim()) ||
+        'Lainnya'
+      if (!acc[key]) acc[key] = { category: key, total: 0 }
+      acc[key].total += item.subtotal || 0
     })
     return Object.values(acc).filter(c => c.total > 0).sort((a, b) => b.total - a.total)
   }
