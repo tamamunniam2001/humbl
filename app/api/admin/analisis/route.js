@@ -70,6 +70,7 @@ export async function GET(req) {
     hutangBelumLunas,
     prevHutangBulan,
     prevPayments,
+    currPayments,
     ingredientPurchases,
     ingredientUsageItems,
   ] = await Promise.all([
@@ -115,10 +116,11 @@ export async function GET(req) {
     prisma.transaction.aggregate({ where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null, memberId: { not: null } }, _sum: { total: true }, _count: true }),
 
     prisma.transaction.groupBy({ by: ['cashierId'], where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true, orderBy: { _sum: { total: 'desc' } }, take: 5 }),
-    prisma.hutang.findMany({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, include: { payments: true }, orderBy: { tanggal: 'asc' } }),
+    prisma.hutang.findMany({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, select: { id: true, jenis: true, jumlah: true, sisaHutang: true, tanggal: true, jatuhTempo: true, status: true, nama: true, keterangan: true, createdAt: true, updatedAt: true, payments: { orderBy: { tanggal: 'asc' } } }, orderBy: { tanggal: 'asc' } }),
     prisma.hutang.findMany({ where: { status: 'BELUM_LUNAS' }, select: { jenis: true, sisaHutang: true } }),
     prisma.hutang.findMany({ where: { tanggal: { gte: prevStart, lte: prevEnd } }, select: { jenis: true, jumlah: true } }),
     prisma.hutangPayment.findMany({ where: { tanggal: { gte: prevStart, lte: prevEnd } }, select: { jumlah: true, hutang: { select: { jenis: true } } } }),
+    prisma.hutangPayment.findMany({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, select: { jumlah: true, hutang: { select: { jenis: true } } } }),
 
     prisma.expenseDetail.findMany({
       where: {
@@ -204,16 +206,9 @@ export async function GET(req) {
   const totalSisaHutang = hutangBelumLunas.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.sisaHutang, 0)
   const totalSisaPiutang = hutangBelumLunas.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.sisaHutang, 0)
   // Bayar hutang bulan ini = kas keluar; terima piutang bulan ini = kas masuk
-  const bayarHutangBulanIni = hutangBulanIni
-    .filter(h => h.jenis === 'HUTANG')
-    .flatMap(h => h.payments)
-    .filter(p => new Date(p.tanggal) >= monthStart && new Date(p.tanggal) <= monthEnd)
-    .reduce((s, p) => s + p.jumlah, 0)
-  const terimapiutangBulanIni = hutangBulanIni
-    .filter(h => h.jenis === 'PIUTANG')
-    .flatMap(h => h.payments)
-    .filter(p => new Date(p.tanggal) >= monthStart && new Date(p.tanggal) <= monthEnd)
-    .reduce((s, p) => s + p.jumlah, 0)
+  // Pakai currPayments (semua payment yg tanggalnya bulan ini) agar hutang lama yg dibayar bulan ini ikut terhitung
+  const bayarHutangBulanIni = currPayments.filter(p => p.hutang?.jenis === 'HUTANG').reduce((s, p) => s + p.jumlah, 0)
+  const terimapiutangBulanIni = currPayments.filter(p => p.hutang?.jenis === 'PIUTANG').reduce((s, p) => s + p.jumlah, 0)
 
   // kasAkhir: hutang baru = kas masuk, piutang baru = kas keluar, bayar hutang = kas keluar, terima piutang = kas masuk
   const kasAkhir = kasAwal + totalRevMonth - totalExpMonth + hutangMasuk - piutangMasuk - bayarHutangBulanIni + terimapiutangBulanIni
