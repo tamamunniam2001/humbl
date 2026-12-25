@@ -183,12 +183,14 @@ export async function GET(req) {
 
   const daysWithSales = Object.values(dailyMap).filter(d => d.revenue > 0).length
 
-  // Kas awal: pakai record manual jika ada, fallback ke kasAkhir bulan lalu
+  // Kas awal: pakai record manual jika ada, fallback ke kas akhir bulan lalu
+  // Kas akhir bulan lalu = kasAwal(bulan lalu) + penjualan - pengeluaran + hutang_baru - piutang_baru - bayar_hutang + terima_piutang
   const kasAwalRecord = kasData.find(k => k.year === reqYear && k.month === reqMonth)
   let kasAwal
   if (kasAwalRecord != null) {
     kasAwal = kasAwalRecord.kasAwal
   } else {
+    // kasAwal bulan lalu: cek record manual, fallback 0
     const prevKasRecord = kasData.find(k => k.year === prevMonthYear && k.month === prevMonthIdx)
     const prevKasAwal = prevKasRecord?.kasAwal ?? 0
     const prevRevTotal = txPrev._sum.total || 0
@@ -197,6 +199,7 @@ export async function GET(req) {
     const prevPiutangMasuk = prevHutangBulan.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.jumlah, 0)
     const prevBayarHutang = prevPayments.filter(p => p.hutang?.jenis === 'HUTANG').reduce((s, p) => s + p.jumlah, 0)
     const prevTerimaPiutang = prevPayments.filter(p => p.hutang?.jenis === 'PIUTANG').reduce((s, p) => s + p.jumlah, 0)
+    // kasAwal bulan ini = kasAkhir bulan lalu (formula identik dengan kasAkhir di bawah)
     kasAwal = prevKasAwal + prevRevTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang
   }
 
