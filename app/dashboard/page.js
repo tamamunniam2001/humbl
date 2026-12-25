@@ -43,7 +43,13 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
   const grandExpTotal = Object.values(expTotals).reduce((s, v) => s + v, 0)
   const grandLaba = grandSalesTotal - grandExpTotal
   const h = catData.hutang || {}
-  const kasAkhir = kasAwal + grandSalesTotal - grandExpTotal + (h.hutangMasuk||0) - (h.piutangMasuk||0) - (h.bayarHutang||0) + (h.terimaPiutang||0)
+  const hutangMasuk = h.hutangMasuk || 0
+  const piutangMasuk = h.piutangMasuk || 0
+  const bayarHutang = h.bayarHutang || 0
+  const terimaPiutang = h.terimaPiutang || 0
+  const sisaHutangTotal = h.sisaHutangTotal || 0
+  const sisaPiutangTotal = h.sisaPiutangTotal || 0
+  const kasAkhir = kasAwal + grandSalesTotal - grandExpTotal + hutangMasuk - piutangMasuk - bayarHutang + terimaPiutang
 
   const colLabels = cols.map(c => c.label)
   const colKeys = cols.map(c => c.key)
@@ -289,15 +295,43 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
               <td style={{ ...tdBase, fontWeight: '700', color: kasAwal < 0 ? '#EF4444' : '#10B981', background: kasAwal < 0 ? '#FEF2F2' : '#ECFDF5' }}>{fmt(kasAwal)}</td>
             </tr>
             <tr style={{ background: '#F0FDF4' }}>
-              <td style={{ ...tdCat, fontWeight: '700', color: '#0F1729' }}>Total Penjualan</td>
+              <td style={{ ...tdCat, fontWeight: '700', color: '#0F1729' }}>+ Total Penjualan</td>
               {colKeys.map(k => <td key={k} style={tdBase} />)}
               <td style={{ ...tdBase, fontWeight: '700', color: '#2563EB', background: '#EFF4FF' }}>{grandSalesTotal > 0 ? fmt(grandSalesTotal) : <span style={{ color: '#CBD5E1' }}>-</span>}</td>
             </tr>
             <tr style={{ background: '#FEF2F2' }}>
-              <td style={{ ...tdCat, fontWeight: '700', color: '#0F1729' }}>Total Pengeluaran</td>
+              <td style={{ ...tdCat, fontWeight: '700', color: '#0F1729' }}>- Total Pengeluaran</td>
               {colKeys.map(k => <td key={k} style={tdBase} />)}
               <td style={{ ...tdBase, fontWeight: '700', color: '#EF4444', background: '#FEE2E2' }}>{grandExpTotal > 0 ? fmt(grandExpTotal) : <span style={{ color: '#CBD5E1' }}>-</span>}</td>
             </tr>
+            {hutangMasuk > 0 && (
+              <tr style={{ background: '#FFFBEB' }}>
+                <td style={{ ...tdCat, color: '#92400E' }}>+ Hutang Baru (kas masuk)</td>
+                {colKeys.map(k => <td key={k} style={tdBase} />)}
+                <td style={{ ...tdBase, fontWeight: '700', color: '#F59E0B', background: '#FEF3C7' }}>{fmt(hutangMasuk)}</td>
+              </tr>
+            )}
+            {piutangMasuk > 0 && (
+              <tr style={{ background: '#F5F3FF' }}>
+                <td style={{ ...tdCat, color: '#5B21B6' }}>- Piutang Baru (kas keluar)</td>
+                {colKeys.map(k => <td key={k} style={tdBase} />)}
+                <td style={{ ...tdBase, fontWeight: '700', color: '#8B5CF6', background: '#EDE9FE' }}>{fmt(piutangMasuk)}</td>
+              </tr>
+            )}
+            {bayarHutang > 0 && (
+              <tr style={{ background: '#FFF7ED' }}>
+                <td style={{ ...tdCat, color: '#9A3412' }}>- Bayar Hutang</td>
+                {colKeys.map(k => <td key={k} style={tdBase} />)}
+                <td style={{ ...tdBase, fontWeight: '700', color: '#F97316', background: '#FFEDD5' }}>{fmt(bayarHutang)}</td>
+              </tr>
+            )}
+            {terimaPiutang > 0 && (
+              <tr style={{ background: '#ECFEFF' }}>
+                <td style={{ ...tdCat, color: '#164E63' }}>+ Terima Piutang</td>
+                {colKeys.map(k => <td key={k} style={tdBase} />)}
+                <td style={{ ...tdBase, fontWeight: '700', color: '#06B6D4', background: '#CFFAFE' }}>{fmt(terimaPiutang)}</td>
+              </tr>
+            )}
             <tr style={{ background: kasAkhir >= 0 ? '#ECFDF5' : '#FEF2F2', borderTop: '2px solid #E2E8F8' }}>
               <td style={{ ...tdCat, fontWeight: '800', color: '#0F1729', fontSize: '13px' }}>KAS AKHIR BULAN</td>
               {colKeys.map(k => <td key={k} style={tdBase} />)}
@@ -305,6 +339,25 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
                 {fmt(kasAkhir)}
               </td>
             </tr>
+            {(sisaHutangTotal > 0 || sisaPiutangTotal > 0) && (
+              <>
+                <tr><td colSpan={colKeys.length + 2} style={{ height: '4px', background: '#F8FAFF', border: 'none' }} /></tr>
+                {sisaHutangTotal > 0 && (
+                  <tr style={{ background: '#FEF2F2' }}>
+                    <td style={{ ...tdCat, color: '#991B1B', fontSize: '11px' }}>Sisa Hutang (kewajiban)</td>
+                    {colKeys.map(k => <td key={k} style={tdBase} />)}
+                    <td style={{ ...tdBase, fontWeight: '700', color: '#EF4444', fontSize: '11px' }}>{fmt(sisaHutangTotal)}</td>
+                  </tr>
+                )}
+                {sisaPiutangTotal > 0 && (
+                  <tr style={{ background: '#ECFDF5' }}>
+                    <td style={{ ...tdCat, color: '#065F46', fontSize: '11px' }}>Sisa Piutang (aset)</td>
+                    {colKeys.map(k => <td key={k} style={tdBase} />)}
+                    <td style={{ ...tdBase, fontWeight: '700', color: '#10B981', fontSize: '11px' }}>{fmt(sisaPiutangTotal)}</td>
+                  </tr>
+                )}
+              </>
+            )}
             <tr style={{ background: '#F8FAFF' }}>
               <td style={{ ...tdCat, color: '#8896B3', fontSize: '11px' }}>Net Margin %</td>
               {colKeys.map(k => {
