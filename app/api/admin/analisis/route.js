@@ -69,6 +69,7 @@ export async function GET(req) {
     hutangBulanIni,
     hutangBelumLunas,
     prevHutangBulan,
+    prevPayments,
     ingredientPurchases,
     ingredientUsageItems,
   ] = await Promise.all([
@@ -116,7 +117,8 @@ export async function GET(req) {
     prisma.transaction.groupBy({ by: ['cashierId'], where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true, orderBy: { _sum: { total: 'desc' } }, take: 5 }),
     prisma.hutang.findMany({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, include: { payments: true }, orderBy: { tanggal: 'asc' } }),
     prisma.hutang.findMany({ where: { status: 'BELUM_LUNAS' }, select: { jenis: true, sisaHutang: true } }),
-    prisma.hutang.findMany({ where: { tanggal: { gte: prevStart, lte: prevEnd } }, include: { payments: true } }),
+    prisma.hutang.findMany({ where: { tanggal: { gte: prevStart, lte: prevEnd } }, select: { jenis: true, jumlah: true } }),
+    prisma.hutangPayment.findMany({ where: { tanggal: { gte: prevStart, lte: prevEnd } }, select: { jumlah: true, hutang: { select: { jenis: true } } } }),
 
     prisma.expenseDetail.findMany({
       where: {
@@ -191,14 +193,8 @@ export async function GET(req) {
     const prevExpTotal = expPrev._sum.total || 0
     const prevHutangMasuk = prevHutangBulan.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)
     const prevPiutangMasuk = prevHutangBulan.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.jumlah, 0)
-    const prevBayarHutang = prevHutangBulan
-      .filter(h => h.jenis === 'HUTANG').flatMap(h => h.payments)
-      .filter(p => new Date(p.tanggal) >= prevStart && new Date(p.tanggal) <= prevEnd)
-      .reduce((s, p) => s + p.jumlah, 0)
-    const prevTerimaPiutang = prevHutangBulan
-      .filter(h => h.jenis === 'PIUTANG').flatMap(h => h.payments)
-      .filter(p => new Date(p.tanggal) >= prevStart && new Date(p.tanggal) <= prevEnd)
-      .reduce((s, p) => s + p.jumlah, 0)
+    const prevBayarHutang = prevPayments.filter(p => p.hutang?.jenis === 'HUTANG').reduce((s, p) => s + p.jumlah, 0)
+    const prevTerimaPiutang = prevPayments.filter(p => p.hutang?.jenis === 'PIUTANG').reduce((s, p) => s + p.jumlah, 0)
     kasAwal = prevKasAwal + prevRevTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang
   }
 
