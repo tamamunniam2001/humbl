@@ -1128,10 +1128,11 @@ export default function AnalisisPage() {
                 <Card title="Penjualan per Kategori Produk" sub="Bulan ini">
                   <ResponsiveContainer width="100%" height={220}>
                     <PieChart>
-                      <Pie data={salesCatMonth} dataKey="total" nameKey="category" cx="50%" cy="50%" outerRadius={80} label={({ category, percent }) => percent > 0.05 ? `${category} ${(percent*100).toFixed(0)}%` : ''} labelLine={false} fontSize={10}>
+                      <Pie data={salesCatMonth} dataKey="total" nameKey="category" cx="50%" cy="50%" outerRadius={75} label={({ category, percent }) => percent > 0.02 ? `${category} ${(percent*100).toFixed(0)}%` : ''} labelLine={false} fontSize={10}>
                         {salesCatMonth.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                       </Pie>
                       <Tooltip formatter={v => fmt(v)} />
+                      <Legend wrapperStyle={{ fontSize:'11px' }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </Card>
