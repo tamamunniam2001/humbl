@@ -343,6 +343,17 @@ model SetorTunai {
   @@index([tanggal])
 }
 
+model TambahModal {
+  id          String   @id @default(cuid())
+  jumlah      Float
+  keterangan  String?  @default("")
+  tanggal     DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tanggal])
+}
+
 enum HutangStatus {
   BELUM_LUNAS
   LUNAS

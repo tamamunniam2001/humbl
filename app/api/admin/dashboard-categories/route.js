@@ -39,7 +39,7 @@ export async function GET(req) {
     ? new Date(`${year}-12-19T23:59:59.999+07:00`)
     : new Date(`${year}-${pad(currMonth)}-19T23:59:59.999+07:00`)
 
-  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp, prevHutangBulan, prevPaymentsBulan, hutangBulanIni, currPaymentsBulan, hutangBelumLunas, setorTunaiRow, setorTunaiPrevRow] = await Promise.all([
+  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp, prevHutangBulan, prevPaymentsBulan, hutangBulanIni, currPaymentsBulan, hutangBelumLunas, setorTunaiRow, setorTunaiPrevRow, tambahModalRow, tambahModalPrevRow] = await Promise.all([
     prisma.orderItem.findMany({
       where: { transaction: { status: 'COMPLETED', deletedAt: null, createdAt: { gte: rangeStart, lte: rangeEnd } } },
       select: {
@@ -85,6 +85,11 @@ export async function GET(req) {
     prisma.hutang.findMany({ where: { status: 'BELUM_LUNAS' }, select: { jenis: true, sisaHutang: true } }),
     prisma.setorTunai.aggregate({ where: { tanggal: { gte: rangeStart, lte: rangeEnd } }, _sum: { jumlah: true } }),
     mode === 'month' ? prisma.setorTunai.aggregate({
+      where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
+      _sum: { jumlah: true },
+    }) : Promise.resolve(null),
+    prisma.tambahModal.aggregate({ where: { tanggal: { gte: rangeStart, lte: rangeEnd } }, _sum: { jumlah: true } }),
+    mode === 'month' ? prisma.tambahModal.aggregate({
       where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
       _sum: { jumlah: true },
     }) : Promise.resolve(null),
@@ -181,7 +186,8 @@ export async function GET(req) {
       const prevBayarHutang = prevPaymentsBulan.filter(p => p.hutang?.jenis === 'HUTANG').reduce((s, p) => s + p.jumlah, 0)
       const prevTerimaPiutang = prevPaymentsBulan.filter(p => p.hutang?.jenis === 'PIUTANG').reduce((s, p) => s + p.jumlah, 0)
       const prevSetorTunai = setorTunaiPrevRow?._sum?.jumlah || 0
-      kasAwal = prevKasAwal + prevSalesTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang - prevSetorTunai
+      const prevTambahModal = tambahModalPrevRow?._sum?.jumlah || 0
+      kasAwal = prevKasAwal + prevSalesTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang - prevSetorTunai + prevTambahModal
     }
   }
 
@@ -194,6 +200,7 @@ export async function GET(req) {
   const sisaPiutangTotal = hutangBelumLunas.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.sisaHutang, 0)
 
   const setorTunaiTotal = setorTunaiRow._sum.jumlah || 0
+  const tambahModalTotal = tambahModalRow._sum.jumlah || 0
 
   return NextResponse.json({
     cols,
@@ -203,6 +210,7 @@ export async function GET(req) {
     expTotals: colTotals(expTable),
     kasAwal,
     setorTunai: setorTunaiTotal,
+    tambahModal: tambahModalTotal,
     hutang: { hutangMasuk, piutangMasuk, bayarHutang, terimaPiutang, sisaHutangTotal, sisaPiutangTotal },
     mode,
     month,

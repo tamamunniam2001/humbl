@@ -73,6 +73,8 @@ export async function GET(req) {
     currPayments,
     setorTunaiMonth,
     setorTunaiPrev,
+    tambahModalMonth,
+    tambahModalPrev,
     ingredientPurchases,
     ingredientUsageItems,
   ] = await Promise.all([
@@ -125,6 +127,8 @@ export async function GET(req) {
     prisma.hutangPayment.findMany({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, select: { jumlah: true, hutang: { select: { jenis: true } } } }),
     prisma.setorTunai.findMany({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, select: { id: true, jumlah: true, keterangan: true, tanggal: true } }),
     prisma.setorTunai.findMany({ where: { tanggal: { gte: prevStart, lte: prevEnd } }, select: { jumlah: true } }),
+    prisma.tambahModal.findMany({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, select: { id: true, jumlah: true, keterangan: true, tanggal: true } }),
+    prisma.tambahModal.findMany({ where: { tanggal: { gte: prevStart, lte: prevEnd } }, select: { jumlah: true } }),
 
     prisma.expenseDetail.findMany({
       where: {
@@ -204,8 +208,9 @@ export async function GET(req) {
     const prevBayarHutang = prevPayments.filter(p => p.hutang?.jenis === 'HUTANG').reduce((s, p) => s + p.jumlah, 0)
     const prevTerimaPiutang = prevPayments.filter(p => p.hutang?.jenis === 'PIUTANG').reduce((s, p) => s + p.jumlah, 0)
     const prevSetorTunai = setorTunaiPrev.reduce((s, r) => s + r.jumlah, 0)
+    const prevTambahModal = tambahModalPrev.reduce((s, r) => s + r.jumlah, 0)
     // kasAwal bulan ini = kasAkhir bulan lalu (formula identik dengan kasAkhir di bawah)
-    kasAwal = prevKasAwal + prevRevTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang - prevSetorTunai
+    kasAwal = prevKasAwal + prevRevTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang - prevSetorTunai + prevTambahModal
   }
 
   // Hutang/piutang bulan ini
@@ -218,9 +223,10 @@ export async function GET(req) {
   const bayarHutangBulanIni = currPayments.filter(p => p.hutang?.jenis === 'HUTANG').reduce((s, p) => s + p.jumlah, 0)
   const terimapiutangBulanIni = currPayments.filter(p => p.hutang?.jenis === 'PIUTANG').reduce((s, p) => s + p.jumlah, 0)
   const totalSetorTunaiMonth = setorTunaiMonth.reduce((s, r) => s + r.jumlah, 0)
+  const totalTambahModalMonth = tambahModalMonth.reduce((s, r) => s + r.jumlah, 0)
 
-  // kasAkhir: hutang baru = kas masuk, piutang baru = kas keluar, bayar hutang = kas keluar, terima piutang = kas masuk, setor tunai = kas keluar
-  const kasAkhir = kasAwal + totalRevMonth - totalExpMonth + hutangMasuk - piutangMasuk - bayarHutangBulanIni + terimapiutangBulanIni - totalSetorTunaiMonth
+  // kasAkhir: hutang baru = kas masuk, piutang baru = kas keluar, bayar hutang = kas keluar, terima piutang = kas masuk, setor tunai = kas keluar, tambah modal = kas masuk
+  const kasAkhir = kasAwal + totalRevMonth - totalExpMonth + hutangMasuk - piutangMasuk - bayarHutangBulanIni + terimapiutangBulanIni - totalSetorTunaiMonth + totalTambahModalMonth
 
   const hutangSummary = {
     bulanIni: hutangBulanIni.map(h => ({ ...h, payments: h.payments })),
@@ -373,7 +379,7 @@ export async function GET(req) {
       voucherDiscount: txMonth._sum.voucherDiscount || 0,
       memberDiscount: txMonth._sum.memberDiscount || 0,
     },
-    kas: { kasAwal, kasAkhir, totalRevMonth, totalExpMonth, hutangMasuk, piutangMasuk, bayarHutangBulanIni, terimapiutangBulanIni, totalSisaHutang, totalSisaPiutang, totalSetorTunaiMonth, setorTunaiList: setorTunaiMonth },
+    kas: { kasAwal, kasAkhir, totalRevMonth, totalExpMonth, hutangMasuk, piutangMasuk, bayarHutangBulanIni, terimapiutangBulanIni, totalSisaHutang, totalSisaPiutang, totalSetorTunaiMonth, setorTunaiList: setorTunaiMonth, totalTambahModalMonth, tambahModalList: tambahModalMonth },
     dailyChart,
     monthlyChart,
     topProductsMonth: aggregateTopProducts(topProductsMonth),

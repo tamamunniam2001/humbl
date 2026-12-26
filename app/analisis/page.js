@@ -441,8 +441,10 @@ async function generatePDF(data, month, year, mode) {
 }
 
 function SetorTunaiCard({ kas, month, year, onSaved }) {
-  const [form, setForm] = useState({ jumlah: '', keterangan: '', tanggal: '' })
-  const [saving, setSaving] = useState(false)
+  const [formSetor, setFormSetor] = useState({ jumlah: '', keterangan: '', tanggal: '' })
+  const [formModal, setFormModal] = useState({ jumlah: '', keterangan: '', tanggal: '' })
+  const [savingSetor, setSavingSetor] = useState(false)
+  const [savingModal, setSavingModal] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
 
   const rows = [
@@ -454,31 +456,46 @@ function SetorTunaiCard({ kas, month, year, onSaved }) {
     { label:'- Bayar Hutang', value:-kas.bayarHutangBulanIni, color:'#F97316' },
     { label:'+ Terima Piutang', value:kas.terimapiutangBulanIni, color:'#06B6D4' },
     { label:'- Setor Tunai', value:-kas.totalSetorTunaiMonth, color:'#DC2626' },
+    { label:'+ Tambah Modal', value:kas.totalTambahModalMonth, color:'#10B981' },
     { label:'Kas Akhir Bulan', value:kas.kasAkhir, color: kas.kasAkhir >= 0 ? '#10B981' : '#EF4444', bold:true },
   ]
 
-  async function handleAdd(e) {
+  async function handleAddSetor(e) {
     e.preventDefault()
-    if (!form.jumlah || !form.tanggal) return
-    setSaving(true)
+    if (!formSetor.jumlah || !formSetor.tanggal) return
+    setSavingSetor(true)
     try {
-      await api.post('/admin/setor-tunai', form)
-      setForm({ jumlah: '', keterangan: '', tanggal: '' })
+      await api.post('/admin/setor-tunai', formSetor)
+      setFormSetor({ jumlah: '', keterangan: '', tanggal: '' })
       onSaved()
     } catch(e) { alert(e.response?.data?.message || 'Gagal menyimpan') }
-    finally { setSaving(false) }
+    finally { setSavingSetor(false) }
   }
 
-  async function handleDelete(id) {
-    if (!confirm('Hapus setor tunai ini?')) return
+  async function handleAddModal(e) {
+    e.preventDefault()
+    if (!formModal.jumlah || !formModal.tanggal) return
+    setSavingModal(true)
+    try {
+      await api.post('/admin/tambah-modal', formModal)
+      setFormModal({ jumlah: '', keterangan: '', tanggal: '' })
+      onSaved()
+    } catch(e) { alert(e.response?.data?.message || 'Gagal menyimpan') }
+    finally { setSavingModal(false) }
+  }
+
+  async function handleDelete(type, id) {
+    if (!confirm(`Hapus ${type === 'setor' ? 'setor tunai' : 'tambah modal'} ini?`)) return
     setDeletingId(id)
-    try { await api.delete(`/admin/setor-tunai/${id}`); onSaved() }
-    catch(e) { alert(e.response?.data?.message || 'Gagal menghapus') }
+    try {
+      await api.delete(`/admin/${type === 'setor' ? 'setor-tunai' : 'tambah-modal'}/${id}`)
+      onSaved()
+    } catch(e) { alert(e.response?.data?.message || 'Gagal menghapus') }
     finally { setDeletingId(null) }
   }
 
   return (
-    <Card title="Ringkasan Kas" sub="Termasuk setor tunai">
+    <Card title="Ringkasan Kas" sub="Termasuk setor tunai & tambah modal">
       {rows.map((row, i) => (
         <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'9px 0', borderBottom: i < rows.length-1 ? '1px solid #F1F5F9' : 'none' }}>
           <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
@@ -493,7 +510,7 @@ function SetorTunaiCard({ kas, month, year, onSaved }) {
               <span style={{ color:'#374151' }}>{new Date(r.tanggal).toLocaleDateString('id-ID',{day:'2-digit',month:'short'})} {r.keterangan && `· ${r.keterangan}`}</span>
               <div style={{ display:'flex', alignItems:'center', gap:'8px' }}>
                 <span style={{ fontWeight:'700', color:'#DC2626' }}>{fmt(r.jumlah)}</span>
-                <button onClick={() => handleDelete(r.id)} disabled={deletingId===r.id}
+                <button onClick={() => handleDelete('setor', r.id)} disabled={deletingId===r.id}
                   style={{ padding:'2px 7px', borderRadius:'5px', border:'1px solid #FECACA', background:'#FEF2F2', color:'#DC2626', fontSize:'10px', cursor:'pointer', fontFamily:'inherit' }}>
                   {deletingId===r.id ? '...' : 'Hapus'}
                 </button>
@@ -502,16 +519,46 @@ function SetorTunaiCard({ kas, month, year, onSaved }) {
           ))}
         </div>
       )}
-      <form onSubmit={handleAdd} style={{ marginTop:'12px', borderTop:'1px solid #F1F5F9', paddingTop:'12px', display:'flex', flexDirection:'column', gap:'8px' }}>
+      {kas.tambahModalList?.length > 0 && (
+        <div style={{ marginTop:'12px', borderTop:'1px solid #F1F5F9', paddingTop:'10px' }}>
+          <div style={{ fontSize:'11px', fontWeight:'700', color:'#8896B3', marginBottom:'6px' }}>RIWAYAT TAMBAH MODAL</div>
+          {kas.tambahModalList.map(r => (
+            <div key={r.id} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'5px 0', fontSize:'12px' }}>
+              <span style={{ color:'#374151' }}>{new Date(r.tanggal).toLocaleDateString('id-ID',{day:'2-digit',month:'short'})} {r.keterangan && `· ${r.keterangan}`}</span>
+              <div style={{ display:'flex', alignItems:'center', gap:'8px' }}>
+                <span style={{ fontWeight:'700', color:'#10B981' }}>{fmt(r.jumlah)}</span>
+                <button onClick={() => handleDelete('modal', r.id)} disabled={deletingId===r.id}
+                  style={{ padding:'2px 7px', borderRadius:'5px', border:'1px solid #A7F3D0', background:'#ECFDF5', color:'#10B981', fontSize:'10px', cursor:'pointer', fontFamily:'inherit' }}>
+                  {deletingId===r.id ? '...' : 'Hapus'}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <form onSubmit={handleAddSetor} style={{ marginTop:'12px', borderTop:'1px solid #F1F5F9', paddingTop:'12px', display:'flex', flexDirection:'column', gap:'8px' }}>
         <div style={{ fontSize:'11px', fontWeight:'700', color:'#8896B3' }}>+ TAMBAH SETOR TUNAI</div>
         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'8px' }}>
-          <input type="number" className="input" placeholder="Jumlah (Rp)" value={form.jumlah} onChange={e=>setForm(f=>({...f,jumlah:e.target.value}))} required style={{ fontSize:'12px' }} />
-          <input type="date" className="input" value={form.tanggal} onChange={e=>setForm(f=>({...f,tanggal:e.target.value}))} required style={{ fontSize:'12px' }} />
+          <input type="number" className="input" placeholder="Jumlah (Rp)" value={formSetor.jumlah} onChange={e=>setFormSetor(f=>({...f,jumlah:e.target.value}))} required style={{ fontSize:'12px' }} />
+          <input type="date" className="input" value={formSetor.tanggal} onChange={e=>setFormSetor(f=>({...f,tanggal:e.target.value}))} required style={{ fontSize:'12px' }} />
         </div>
         <div style={{ display:'flex', gap:'8px' }}>
-          <input className="input" placeholder="Keterangan (opsional)" value={form.keterangan} onChange={e=>setForm(f=>({...f,keterangan:e.target.value}))} style={{ flex:1, fontSize:'12px' }} />
-          <button type="submit" disabled={saving} style={{ padding:'8px 14px', borderRadius:'9px', border:'none', background:'#DC2626', color:'#fff', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
-            {saving ? '...' : 'Setor'}
+          <input className="input" placeholder="Keterangan (opsional)" value={formSetor.keterangan} onChange={e=>setFormSetor(f=>({...f,keterangan:e.target.value}))} style={{ flex:1, fontSize:'12px' }} />
+          <button type="submit" disabled={savingSetor} style={{ padding:'8px 14px', borderRadius:'9px', border:'none', background:'#DC2626', color:'#fff', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
+            {savingSetor ? '...' : 'Setor'}
+          </button>
+        </div>
+      </form>
+      <form onSubmit={handleAddModal} style={{ marginTop:'8px', borderTop:'1px solid #F1F5F9', paddingTop:'12px', display:'flex', flexDirection:'column', gap:'8px' }}>
+        <div style={{ fontSize:'11px', fontWeight:'700', color:'#8896B3' }}>+ TAMBAH MODAL</div>
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'8px' }}>
+          <input type="number" className="input" placeholder="Jumlah (Rp)" value={formModal.jumlah} onChange={e=>setFormModal(f=>({...f,jumlah:e.target.value}))} required style={{ fontSize:'12px' }} />
+          <input type="date" className="input" value={formModal.tanggal} onChange={e=>setFormModal(f=>({...f,tanggal:e.target.value}))} required style={{ fontSize:'12px' }} />
+        </div>
+        <div style={{ display:'flex', gap:'8px' }}>
+          <input className="input" placeholder="Keterangan (opsional)" value={formModal.keterangan} onChange={e=>setFormModal(f=>({...f,keterangan:e.target.value}))} style={{ flex:1, fontSize:'12px' }} />
+          <button type="submit" disabled={savingModal} style={{ padding:'8px 14px', borderRadius:'9px', border:'none', background:'#10B981', color:'#fff', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
+            {savingModal ? '...' : 'Tambah'}
           </button>
         </div>
       </form>
