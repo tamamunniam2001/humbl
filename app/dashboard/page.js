@@ -175,7 +175,7 @@ const DualTooltip = ({ active, payload, label }) => {
 }
 
 // ── Tabel Rekap ──
-function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeMode, year, onChangeYear, currentMonthIndex }) {
+function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeMode, year, onChangeYear, currentMonthIndex, onReload }) {
   const [editKas, setEditKas] = useState(false)
   const [kasInput, setKasInput] = useState('')
   const [savingKas, setSavingKas] = useState(false)
@@ -223,8 +223,8 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
     setSavingKas(true)
     try {
       await api.put('/admin/monthly-kas', { year, month: filterMonth, kasAwal: Number(kasInput) })
-      catData.kasAwal = Number(kasInput)
       setEditKas(false)
+      if (onReload) onReload()
     } catch { alert('Gagal menyimpan') }
     finally { setSavingKas(false) }
   }
@@ -713,11 +713,11 @@ export default function DashboardPage() {
 
           {/* ── 3. Kas Bulanan Summary ── */}
           {catData && filterMode === 'month' && (() => {
-            const { kasAwal = 0, salesTotals = {}, expTotals = {}, hutang: h = {} } = catData
+            const { kasAwal = 0, salesTotals = {}, expTotals = {}, hutang: h = {}, setorTunai: catSetorTunai = 0, tambahModal: catTambahModal = 0 } = catData
             const totalSales = Object.values(salesTotals).reduce((s, v) => s + v, 0)
             const totalExp = Object.values(expTotals).reduce((s, v) => s + v, 0)
-            const setorTunai = data.month?.setorTunai || 0
-            const tambahModal = data.month?.tambahModal || 0
+            const setorTunai = catSetorTunai
+            const tambahModal = catTambahModal
             const kasAkhir = kasAwal + totalSales - totalExp + (h.hutangMasuk||0) - (h.piutangMasuk||0) - (h.bayarHutang||0) + (h.terimaPiutang||0) - setorTunai + tambahModal
             return (
               <div style={{ background: '#fff', borderRadius: '20px', padding: '20px 24px', border: '1px solid #E2E8F8', boxShadow: '0 2px 16px rgba(15,23,41,0.06)', marginBottom: '20px' }}>
@@ -750,7 +750,7 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
-                <SetorTunaiWidget month={filterMonth ?? data.currentMonthIndex} year={year} setorTunai={setorTunai} tambahModal={tambahModal} onSaved={() => api.get('/admin/dashboard').then(r => setData(r.data))} />
+                <SetorTunaiWidget month={filterMonth ?? data.currentMonthIndex} year={year} setorTunai={setorTunai} tambahModal={tambahModal} onSaved={() => { api.get('/admin/dashboard').then(r => setData(r.data)); loadCat(filterMonth ?? data.currentMonthIndex, 'month', year) }} />
               </div>
             )
           })()}
@@ -765,6 +765,7 @@ export default function DashboardPage() {
             onChangeYear={handleChangeYear}
             year={year}
             currentMonthIndex={data.currentMonthIndex}
+            onReload={() => loadCat(filterMonth ?? data.currentMonthIndex, filterMode, year)}
           />
 
         </div>
