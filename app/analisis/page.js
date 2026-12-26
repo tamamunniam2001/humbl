@@ -440,6 +440,85 @@ async function generatePDF(data, month, year, mode) {
   doc.save(filename)
 }
 
+function SetorTunaiCard({ kas, month, year, onSaved }) {
+  const [form, setForm] = useState({ jumlah: '', keterangan: '', tanggal: '' })
+  const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
+
+  const rows = [
+    { label:'Kas Awal Bulan', value:kas.kasAwal, color:'#10B981' },
+    { label:'+ Total Penjualan', value:kas.totalRevMonth, color:'#6366F1' },
+    { label:'- Total Pengeluaran', value:-kas.totalExpMonth, color:'#EF4444' },
+    { label:'+ Hutang Baru (kas masuk)', value:kas.hutangMasuk, color:'#F59E0B' },
+    { label:'- Piutang Baru (kas keluar)', value:-kas.piutangMasuk, color:'#8B5CF6' },
+    { label:'- Bayar Hutang', value:-kas.bayarHutangBulanIni, color:'#F97316' },
+    { label:'+ Terima Piutang', value:kas.terimapiutangBulanIni, color:'#06B6D4' },
+    { label:'- Setor Tunai', value:-kas.totalSetorTunaiMonth, color:'#DC2626' },
+    { label:'Kas Akhir Bulan', value:kas.kasAkhir, color: kas.kasAkhir >= 0 ? '#10B981' : '#EF4444', bold:true },
+  ]
+
+  async function handleAdd(e) {
+    e.preventDefault()
+    if (!form.jumlah || !form.tanggal) return
+    setSaving(true)
+    try {
+      await api.post('/admin/setor-tunai', form)
+      setForm({ jumlah: '', keterangan: '', tanggal: '' })
+      onSaved()
+    } catch(e) { alert(e.response?.data?.message || 'Gagal menyimpan') }
+    finally { setSaving(false) }
+  }
+
+  async function handleDelete(id) {
+    if (!confirm('Hapus setor tunai ini?')) return
+    setDeletingId(id)
+    try { await api.delete(`/admin/setor-tunai/${id}`); onSaved() }
+    catch(e) { alert(e.response?.data?.message || 'Gagal menghapus') }
+    finally { setDeletingId(null) }
+  }
+
+  return (
+    <Card title="Ringkasan Kas" sub="Termasuk setor tunai">
+      {rows.map((row, i) => (
+        <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'9px 0', borderBottom: i < rows.length-1 ? '1px solid #F1F5F9' : 'none' }}>
+          <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
+          <span style={{ fontSize:'13px', fontWeight:'700', color:row.color }}>{fmt(row.value)}</span>
+        </div>
+      ))}
+      {kas.setorTunaiList?.length > 0 && (
+        <div style={{ marginTop:'12px', borderTop:'1px solid #F1F5F9', paddingTop:'10px' }}>
+          <div style={{ fontSize:'11px', fontWeight:'700', color:'#8896B3', marginBottom:'6px' }}>RIWAYAT SETOR TUNAI</div>
+          {kas.setorTunaiList.map(r => (
+            <div key={r.id} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'5px 0', fontSize:'12px' }}>
+              <span style={{ color:'#374151' }}>{new Date(r.tanggal).toLocaleDateString('id-ID',{day:'2-digit',month:'short'})} {r.keterangan && `· ${r.keterangan}`}</span>
+              <div style={{ display:'flex', alignItems:'center', gap:'8px' }}>
+                <span style={{ fontWeight:'700', color:'#DC2626' }}>{fmt(r.jumlah)}</span>
+                <button onClick={() => handleDelete(r.id)} disabled={deletingId===r.id}
+                  style={{ padding:'2px 7px', borderRadius:'5px', border:'1px solid #FECACA', background:'#FEF2F2', color:'#DC2626', fontSize:'10px', cursor:'pointer', fontFamily:'inherit' }}>
+                  {deletingId===r.id ? '...' : 'Hapus'}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <form onSubmit={handleAdd} style={{ marginTop:'12px', borderTop:'1px solid #F1F5F9', paddingTop:'12px', display:'flex', flexDirection:'column', gap:'8px' }}>
+        <div style={{ fontSize:'11px', fontWeight:'700', color:'#8896B3' }}>+ TAMBAH SETOR TUNAI</div>
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'8px' }}>
+          <input type="number" className="input" placeholder="Jumlah (Rp)" value={form.jumlah} onChange={e=>setForm(f=>({...f,jumlah:e.target.value}))} required style={{ fontSize:'12px' }} />
+          <input type="date" className="input" value={form.tanggal} onChange={e=>setForm(f=>({...f,tanggal:e.target.value}))} required style={{ fontSize:'12px' }} />
+        </div>
+        <div style={{ display:'flex', gap:'8px' }}>
+          <input className="input" placeholder="Keterangan (opsional)" value={form.keterangan} onChange={e=>setForm(f=>({...f,keterangan:e.target.value}))} style={{ flex:1, fontSize:'12px' }} />
+          <button type="submit" disabled={saving} style={{ padding:'8px 14px', borderRadius:'9px', border:'none', background:'#DC2626', color:'#fff', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
+            {saving ? '...' : 'Setor'}
+          </button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
 function GrowthBadge({ value }) {
   if (value === null || value === undefined) return null
   const up = value >= 0
@@ -823,23 +902,7 @@ export default function AnalisisPage() {
                     })}
                   </div>
                 </Card>
-                <Card title="Ringkasan Kas" sub={`Periode ${periodLabel}`}>
-                  {[
-                    { label:'Kas Awal Bulan', value:kas.kasAwal, color:'#10B981' },
-                    { label:'+ Total Penjualan', value:kas.totalRevMonth, color:'#6366F1' },
-                    { label:'- Total Pengeluaran', value:-kas.totalExpMonth, color:'#EF4444' },
-                    { label:'+ Hutang Baru (kas masuk)', value:kas.hutangMasuk, color:'#F59E0B' },
-                    { label:'- Piutang Baru (kas keluar)', value:-kas.piutangMasuk, color:'#8B5CF6' },
-                    { label:'- Bayar Hutang', value:-kas.bayarHutangBulanIni, color:'#F97316' },
-                    { label:'+ Terima Piutang', value:kas.terimapiutangBulanIni, color:'#06B6D4' },
-                    { label:'Kas Akhir Bulan', value:kas.kasAkhir, color: kas.kasAkhir >= 0 ? '#10B981' : '#EF4444', bold:true },
-                  ].map((row, i) => (
-                    <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'9px 0', borderBottom: i < 7 ? '1px solid #F1F5F9' : 'none' }}>
-                      <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
-                      <span style={{ fontSize:'13px', fontWeight:'700', color:row.color }}>{fmt(row.value)}</span>
-                    </div>
-                  ))}
-                </Card>
+                <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year)} />
               </div>
             </>
           )}
@@ -1352,23 +1415,7 @@ export default function AnalisisPage() {
                   )}
                 </Card>
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px' }}>
-                  <Card title="Dampak ke Kas" sub="Aliran kas dari hutang & piutang bulan ini">
-                    {[
-                      { label:'Kas Awal Bulan', value: kas.kasAwal, color:'#10B981' },
-                      { label:'+ Total Penjualan', value: kas.totalRevMonth, color:'#6366F1' },
-                      { label:'- Total Pengeluaran', value: -kas.totalExpMonth, color:'#EF4444' },
-                      { label:'+ Hutang Baru (kas masuk)', value: kas.hutangMasuk, color:'#F59E0B' },
-                      { label:'- Piutang Baru (kas keluar)', value: -kas.piutangMasuk, color:'#8B5CF6' },
-                      { label:'- Bayar Hutang', value: -kas.bayarHutangBulanIni, color:'#F97316' },
-                      { label:'+ Terima Piutang', value: kas.terimapiutangBulanIni, color:'#06B6D4' },
-                      { label:'Kas Akhir Bulan', value: kas.kasAkhir, color: kas.kasAkhir >= 0 ? '#10B981' : '#EF4444', bold: true },
-                    ].map((row, i) => (
-                      <div key={i} style={{ display:'flex', justifyContent:'space-between', padding:'8px 0', borderBottom: i < 7 ? '1px solid #F1F5F9' : 'none' }}>
-                        <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
-                        <span style={{ fontSize:'13px', fontWeight:'700', color: row.color }}>{fmt(row.value)}</span>
-                      </div>
-                    ))}
-                  </Card>
+                  <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year)} />
                   <Card title="Ringkasan Posisi" sub="Semua hutang & piutang aktif">
                     {[
                       { label:'Total Sisa Hutang (kewajiban)', value: fmt(sisaHutangTotal), color:'#EF4444', bg:'#FEF2F2' },

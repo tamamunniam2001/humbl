@@ -332,6 +332,17 @@ model MonthlyKas {
   @@unique([year, month])
 }
 
+model SetorTunai {
+  id          String   @id @default(cuid())
+  jumlah      Float
+  keterangan  String?  @default("")
+  tanggal     DateTime // tanggal setor (WIB)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tanggal])
+}
+
 enum HutangStatus {
   BELUM_LUNAS
   LUNAS

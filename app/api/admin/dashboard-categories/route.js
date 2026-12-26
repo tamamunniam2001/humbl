@@ -39,7 +39,7 @@ export async function GET(req) {
     ? new Date(`${year}-12-19T23:59:59.999+07:00`)
     : new Date(`${year}-${pad(currMonth)}-19T23:59:59.999+07:00`)
 
-  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp, prevHutangBulan, hutangBulanIni, hutangBelumLunas] = await Promise.all([
+  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp, prevHutangBulan, prevPaymentsBulan, hutangBulanIni, hutangBelumLunas, setorTunaiRow, setorTunaiPrevRow] = await Promise.all([
     prisma.orderItem.findMany({
       where: { transaction: { status: 'COMPLETED', deletedAt: null, createdAt: { gte: rangeStart, lte: rangeEnd } } },
       select: {
@@ -68,13 +68,22 @@ export async function GET(req) {
     }) : Promise.resolve(null),
     mode === 'month' ? prisma.hutang.findMany({
       where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
-      include: { payments: true },
+      select: { jenis: true, jumlah: true },
+    }) : Promise.resolve([]),
+    mode === 'month' ? prisma.hutangPayment.findMany({
+      where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
+      select: { jumlah: true, hutang: { select: { jenis: true } } },
     }) : Promise.resolve([]),
     mode === 'month' ? prisma.hutang.findMany({
       where: { tanggal: { gte: rangeStart, lte: rangeEnd } },
       include: { payments: true },
     }) : Promise.resolve([]),
     prisma.hutang.findMany({ where: { status: 'BELUM_LUNAS' }, select: { jenis: true, sisaHutang: true } }),
+    prisma.setorTunai.aggregate({ where: { tanggal: { gte: rangeStart, lte: rangeEnd } }, _sum: { jumlah: true } }),
+    mode === 'month' ? prisma.setorTunai.aggregate({
+      where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
+      _sum: { jumlah: true },
+    }) : Promise.resolve(null),
   ])
 
   // Konversi UTC ke WIB — kembalikan month (0-11) dan date (1-31)
@@ -165,15 +174,10 @@ export async function GET(req) {
       const prevExpTotal = prevMonthExp?._sum?.total || 0
       const prevHutangMasuk = prevHutangBulan.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)
       const prevPiutangMasuk = prevHutangBulan.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.jumlah, 0)
-      const prevBayarHutang = prevHutangBulan
-        .filter(h => h.jenis === 'HUTANG').flatMap(h => h.payments)
-        .filter(p => new Date(p.tanggal) >= prevRangeStart && new Date(p.tanggal) <= prevRangeEnd)
-        .reduce((s, p) => s + p.jumlah, 0)
-      const prevTerimaPiutang = prevHutangBulan
-        .filter(h => h.jenis === 'PIUTANG').flatMap(h => h.payments)
-        .filter(p => new Date(p.tanggal) >= prevRangeStart && new Date(p.tanggal) <= prevRangeEnd)
-        .reduce((s, p) => s + p.jumlah, 0)
-      kasAwal = prevKasAwal + prevSalesTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang
+      const prevBayarHutang = prevPaymentsBulan.filter(p => p.hutang?.jenis === 'HUTANG').reduce((s, p) => s + p.jumlah, 0)
+      const prevTerimaPiutang = prevPaymentsBulan.filter(p => p.hutang?.jenis === 'PIUTANG').reduce((s, p) => s + p.jumlah, 0)
+      const prevSetorTunai = setorTunaiPrevRow?._sum?.jumlah || 0
+      kasAwal = prevKasAwal + prevSalesTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang - prevSetorTunai
     }
   }
 
@@ -191,6 +195,8 @@ export async function GET(req) {
   const sisaHutangTotal = hutangBelumLunas.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.sisaHutang, 0)
   const sisaPiutangTotal = hutangBelumLunas.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.sisaHutang, 0)
 
+  const setorTunaiTotal = setorTunaiRow._sum.jumlah || 0
+
   return NextResponse.json({
     cols,
     salesTable,
@@ -198,6 +204,7 @@ export async function GET(req) {
     salesTotals: colTotals(salesTable),
     expTotals: colTotals(expTable),
     kasAwal,
+    setorTunai: setorTunaiTotal,
     hutang: { hutangMasuk, piutangMasuk, bayarHutang, terimaPiutang, sisaHutangTotal, sisaPiutangTotal },
     mode,
     month,

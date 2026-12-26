@@ -8,6 +8,110 @@ import api from '@/lib/api'
 const fmt = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID')
 const MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']
 
+function SetorTunaiWidget({ month, year, setorTunai, onSaved }) {
+  const [list, setList] = useState([])
+  const [form, setForm] = useState({ jumlah: '', keterangan: '', tanggal: '' })
+  const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    // Hitung range cutoff bulan ini
+    const pad = n => String(n).padStart(2, '0')
+    const prevM = month === 0 ? 12 : month
+    const prevY = month === 0 ? year - 1 : year
+    const currM = month + 1
+    const from = `${prevY}-${pad(prevM)}-20`
+    const to = `${year}-${pad(currM)}-19`
+    api.get(`/admin/setor-tunai?from=${from}&to=${to}`).then(r => setList(r.data || [])).catch(() => {})
+  }, [open, month, year])
+
+  async function handleAdd(e) {
+    e.preventDefault()
+    if (!form.jumlah || !form.tanggal) return
+    setSaving(true)
+    try {
+      await api.post('/admin/setor-tunai', form)
+      setForm({ jumlah: '', keterangan: '', tanggal: '' })
+      const pad = n => String(n).padStart(2, '0')
+      const prevM = month === 0 ? 12 : month
+      const prevY = month === 0 ? year - 1 : year
+      const currM = month + 1
+      const from = `${prevY}-${pad(prevM)}-20`
+      const to = `${year}-${pad(currM)}-19`
+      const r = await api.get(`/admin/setor-tunai?from=${from}&to=${to}`)
+      setList(r.data || [])
+      onSaved()
+    } catch(e) { alert(e.response?.data?.message || 'Gagal menyimpan') }
+    finally { setSaving(false) }
+  }
+
+  async function handleDelete(id) {
+    if (!confirm('Hapus setor tunai ini?')) return
+    setDeletingId(id)
+    try {
+      await api.delete(`/admin/setor-tunai/${id}`)
+      setList(l => l.filter(x => x.id !== id))
+      onSaved()
+    } catch(e) { alert(e.response?.data?.message || 'Gagal menghapus') }
+    finally { setDeletingId(null) }
+  }
+
+  return (
+    <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '12px', marginTop: '4px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: open ? '12px' : 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ fontSize: '12px', fontWeight: '700', color: '#DC2626' }}>- Setor Tunai</span>
+          {setorTunai > 0 && <span style={{ fontSize: '13px', fontWeight: '800', color: '#DC2626' }}>{fmt(setorTunai)}</span>}
+        </div>
+        <button onClick={() => setOpen(v => !v)}
+          style={{ padding: '4px 12px', borderRadius: '7px', border: '1px solid #FECACA', background: '#FEF2F2', color: '#DC2626', fontSize: '11px', fontWeight: '700', cursor: 'pointer', fontFamily: 'inherit' }}>
+          {open ? 'Tutup' : '+ Tambah / Lihat'}
+        </button>
+      </div>
+      {open && (
+        <>
+          {list.length > 0 && (
+            <div style={{ marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {list.map(r => (
+                <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', background: '#FEF2F2', borderRadius: '8px', fontSize: '12px' }}>
+                  <span style={{ color: '#374151' }}>
+                    {new Date(r.tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })}
+                    {r.keterangan && ` · ${r.keterangan}`}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontWeight: '700', color: '#DC2626' }}>{fmt(r.jumlah)}</span>
+                    <button onClick={() => handleDelete(r.id)} disabled={deletingId === r.id}
+                      style={{ padding: '2px 7px', borderRadius: '5px', border: '1px solid #FECACA', background: '#fff', color: '#DC2626', fontSize: '10px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                      {deletingId === r.id ? '...' : 'Hapus'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <form onSubmit={handleAdd} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <input type="number" className="input" placeholder="Jumlah (Rp)" value={form.jumlah}
+              onChange={e => setForm(f => ({ ...f, jumlah: e.target.value }))} required
+              style={{ flex: '1 1 120px', fontSize: '12px' }} />
+            <input type="date" className="input" value={form.tanggal}
+              onChange={e => setForm(f => ({ ...f, tanggal: e.target.value }))} required
+              style={{ flex: '1 1 130px', fontSize: '12px' }} />
+            <input className="input" placeholder="Keterangan (opsional)" value={form.keterangan}
+              onChange={e => setForm(f => ({ ...f, keterangan: e.target.value }))}
+              style={{ flex: '2 1 160px', fontSize: '12px' }} />
+            <button type="submit" disabled={saving}
+              style={{ padding: '8px 16px', borderRadius: '9px', border: 'none', background: '#DC2626', color: '#fff', fontSize: '12px', fontWeight: '700', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+              {saving ? '...' : 'Setor'}
+            </button>
+          </form>
+        </>
+      )}
+    </div>
+  )
+}
+
 const DualTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null
   return (
@@ -49,7 +153,7 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
   const terimaPiutang = h.terimaPiutang || 0
   const sisaHutangTotal = h.sisaHutangTotal || 0
   const sisaPiutangTotal = h.sisaPiutangTotal || 0
-  const kasAkhir = kasAwal + grandSalesTotal - grandExpTotal + hutangMasuk - piutangMasuk - bayarHutang + terimaPiutang
+  const kasAkhir = kasAwal + grandSalesTotal - grandExpTotal + hutangMasuk - piutangMasuk - bayarHutang + terimaPiutang - (catData?.setorTunai || 0)
 
   const colLabels = cols.map(c => c.label)
   const colKeys = cols.map(c => c.key)
@@ -332,6 +436,13 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
                 <td style={{ ...tdBase, fontWeight: '700', color: '#06B6D4', background: '#CFFAFE' }}>{fmt(terimaPiutang)}</td>
               </tr>
             )}
+            {(catData?.setorTunai || 0) > 0 && (
+              <tr style={{ background: '#FEF2F2' }}>
+                <td style={{ ...tdCat, color: '#991B1B' }}>- Setor Tunai</td>
+                {colKeys.map(k => <td key={k} style={tdBase} />)}
+                <td style={{ ...tdBase, fontWeight: '700', color: '#DC2626', background: '#FEE2E2' }}>{fmt(catData.setorTunai)}</td>
+              </tr>
+            )}
             <tr style={{ background: kasAkhir >= 0 ? '#ECFDF5' : '#FEF2F2', borderTop: '2px solid #E2E8F8' }}>
               <td style={{ ...tdCat, fontWeight: '800', color: '#0F1729', fontSize: '13px' }}>KAS AKHIR BULAN</td>
               {colKeys.map(k => <td key={k} style={tdBase} />)}
@@ -552,7 +663,8 @@ export default function DashboardPage() {
             const { kasAwal = 0, salesTotals = {}, expTotals = {}, hutang: h = {} } = catData
             const totalSales = Object.values(salesTotals).reduce((s, v) => s + v, 0)
             const totalExp = Object.values(expTotals).reduce((s, v) => s + v, 0)
-            const kasAkhir = kasAwal + totalSales - totalExp + (h.hutangMasuk||0) - (h.piutangMasuk||0) - (h.bayarHutang||0) + (h.terimaPiutang||0)
+            const setorTunai = data.month?.setorTunai || 0
+            const kasAkhir = kasAwal + totalSales - totalExp + (h.hutangMasuk||0) - (h.piutangMasuk||0) - (h.bayarHutang||0) + (h.terimaPiutang||0) - setorTunai
             return (
               <div style={{ background: '#fff', borderRadius: '20px', padding: '20px 24px', border: '1px solid #E2E8F8', boxShadow: '0 2px 16px rgba(15,23,41,0.06)', marginBottom: '20px' }}>
                 <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#0F1729', marginBottom: '16px' }}>
@@ -571,21 +683,20 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
-                {(h.hutangMasuk > 0 || h.piutangMasuk > 0 || h.bayarHutang > 0 || h.terimaPiutang > 0) && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
-                    {[
-                      { label: '+ Hutang Baru', value: h.hutangMasuk||0, color: '#F59E0B', bg: '#FFFBEB' },
-                      { label: '- Piutang Baru', value: h.piutangMasuk||0, color: '#8B5CF6', bg: '#F5F3FF' },
-                      { label: '- Bayar Hutang', value: h.bayarHutang||0, color: '#F97316', bg: '#FFF7ED' },
-                      { label: '+ Terima Piutang', value: h.terimaPiutang||0, color: '#06B6D4', bg: '#ECFEFF' },
-                    ].map(({ label, value, color, bg }) => (
-                      <div key={label} style={{ background: bg, borderRadius: '10px', padding: '10px 14px' }}>
-                        <div style={{ fontSize: '10px', color: '#8896B3', fontWeight: '600', marginBottom: '4px' }}>{label}</div>
-                        <div style={{ fontSize: '13px', fontWeight: '700', color }}>{fmt(value)}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: setorTunai > 0 ? '12px' : 0 }}>
+                  {[
+                    { label: '+ Hutang Baru', value: h.hutangMasuk||0, color: '#F59E0B', bg: '#FFFBEB' },
+                    { label: '- Piutang Baru', value: h.piutangMasuk||0, color: '#8B5CF6', bg: '#F5F3FF' },
+                    { label: '- Bayar Hutang', value: h.bayarHutang||0, color: '#F97316', bg: '#FFF7ED' },
+                    { label: '+ Terima Piutang', value: h.terimaPiutang||0, color: '#06B6D4', bg: '#ECFEFF' },
+                  ].filter(x => x.value > 0).map(({ label, value, color, bg }) => (
+                    <div key={label} style={{ background: bg, borderRadius: '10px', padding: '10px 14px' }}>
+                      <div style={{ fontSize: '10px', color: '#8896B3', fontWeight: '600', marginBottom: '4px' }}>{label}</div>
+                      <div style={{ fontSize: '13px', fontWeight: '700', color }}>{fmt(value)}</div>
+                    </div>
+                  ))}
+                </div>
+                <SetorTunaiWidget month={filterMonth ?? data.currentMonthIndex} year={year} setorTunai={setorTunai} onSaved={() => api.get('/admin/dashboard').then(r => setData(r.data))} />
               </div>
             )
           })()}

@@ -61,6 +61,7 @@ export async function GET(req) {
     payMethodToday, absensiToday,
     monthlyTxRaw, monthlyExpRaw,
     yearlyTxRaw, yearlyExpRaw,
+    setorTunaiMonth,
   ] = await Promise.all([
     prisma.transaction.aggregate({ where: { createdAt: { gte: today, lte: tomorrow }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true }),
     prisma.transaction.aggregate({ where: { createdAt: { gte: thisMonthStart, lte: thisMonthEnd }, status: 'COMPLETED', deletedAt: null }, _sum: { total: true }, _count: true }),
@@ -75,6 +76,7 @@ export async function GET(req) {
     prisma.expense.findMany({ where: { date: { gte: thisMonthStart, lte: thisMonthEnd } }, select: { total: true, date: true } }),
     prisma.transaction.findMany({ where: { createdAt: { gte: yearStart, lte: yearEnd }, status: 'COMPLETED', deletedAt: null }, select: { total: true, createdAt: true } }),
     prisma.expense.findMany({ where: { date: { gte: yearStart, lte: yearEnd } }, select: { total: true, date: true } }),
+    prisma.setorTunai.aggregate({ where: { tanggal: { gte: thisMonthStart, lte: thisMonthEnd } }, _sum: { jumlah: true } }),
   ])
 
   // Bangun dailyChart dari thisMonthStart (tgl 20 bulan lalu) s/d thisMonthEnd (tgl 20 bulan ini)
@@ -130,12 +132,13 @@ export async function GET(req) {
   const monthRevenue = monthTx._sum.total || 0
   const lastMonthRevenue = lastMonthTx._sum.total || 0
   const monthTrend = lastMonthRevenue > 0 ? Math.round(((monthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100) : null
+  const totalSetorTunai = setorTunaiMonth._sum.jumlah || 0
   const payMethods = { CASH: 0, QRIS: 0, TRANSFER: 0, NONTUNAI: 0 }
   payMethodToday.forEach(p => { payMethods[p.payMethod] = p._sum.total || 0 })
 
   return NextResponse.json({
     today: { revenue: todayTx._sum.total || 0, transactions: todayTx._count },
-    month: { revenue: monthRevenue, transactions: monthTx._count, trend: monthTrend },
+    month: { revenue: monthRevenue, transactions: monthTx._count, trend: monthTrend, setorTunai: totalSetorTunai },
     totalProducts, totalEmployees,
     recentTransactions: recentTx,
     topProducts: topProducts.map(p => ({ name: productNames.find(n => n.id === p.productId)?.name || 'Item Manual', qty: p._sum.qty || 0, revenue: p._sum.subtotal || 0 })),
