@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { verifyAuth } from '@/lib/auth'
+import { computeKasAwal } from '@/lib/kasHelper'
 
 export async function GET(req) {
   const { error } = verifyAuth(req)
@@ -25,12 +26,7 @@ export async function GET(req) {
   const prevYear = month === 0 ? year - 1 : year
   const currMonth = month + 1
 
-  // Range bulan sebelumnya (untuk auto-hitung kas awal)
-  const prevPrevMonth = prevMonth === 1 ? 12 : prevMonth - 1
-  const prevPrevYear = prevMonth === 1 ? prevYear - 1 : prevYear
-  const prevRangeStart = new Date(`${prevPrevYear}-${pad(prevPrevMonth)}-20T00:00:00+07:00`)
-  const prevRangeEnd = new Date(`${prevYear}-${pad(prevMonth)}-19T23:59:59.999+07:00`)
-
+  // Range bulan sebelumnya tidak lagi dibutuhkan (kasAwal dihitung rekursif via computeKasAwal)
   const rangeStart = mode === 'year'
     ? new Date(`${year - 1}-12-20T00:00:00+07:00`)
     : new Date(`${prevYear}-${pad(prevMonth)}-20T00:00:00+07:00`)
@@ -39,7 +35,7 @@ export async function GET(req) {
     ? new Date(`${year}-12-19T23:59:59.999+07:00`)
     : new Date(`${year}-${pad(currMonth)}-19T23:59:59.999+07:00`)
 
-  const [salesRaw, expRaw, kasData, prevMonthSales, prevMonthExp, prevHutangBulan, prevPaymentsBulan, hutangBulanIni, currPaymentsBulan, hutangBelumLunas, setorTunaiRow, setorTunaiPrevRow, tambahModalRow, tambahModalPrevRow] = await Promise.all([
+  const [salesRaw, expRaw, kasData, hutangBulanIni, currPaymentsBulan, hutangBelumLunas, setorTunaiRow, tambahModalRow] = await Promise.all([
     prisma.orderItem.findMany({
       where: { transaction: { status: 'COMPLETED', deletedAt: null, createdAt: { gte: rangeStart, lte: rangeEnd } } },
       select: {
@@ -56,24 +52,7 @@ export async function GET(req) {
         expenseItem: { select: { category: true } },
       },
     }),
-    prisma.monthlyKas.findMany({ where: { OR: [{ year }, { year: year - 1 }] } }),
-    // Untuk auto-hitung kas awal dari kas akhir bulan sebelumnya
-    mode === 'month' ? prisma.transaction.aggregate({
-      where: { status: 'COMPLETED', deletedAt: null, createdAt: { gte: prevRangeStart, lte: prevRangeEnd } },
-      _sum: { total: true },
-    }) : Promise.resolve(null),
-    mode === 'month' ? prisma.expense.aggregate({
-      where: { date: { gte: prevRangeStart, lte: prevRangeEnd } },
-      _sum: { total: true },
-    }) : Promise.resolve(null),
-    mode === 'month' ? prisma.hutang.findMany({
-      where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
-      select: { jenis: true, jumlah: true },
-    }) : Promise.resolve([]),
-    mode === 'month' ? prisma.hutangPayment.findMany({
-      where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
-      select: { jumlah: true, hutang: { select: { jenis: true } } },
-    }) : Promise.resolve([]),
+    prisma.monthlyKas.findMany({ where: { OR: [{ year }, { year: year - 1 }, { year: year - 2 }] } }),
     mode === 'month' ? prisma.hutang.findMany({
       where: { tanggal: { gte: rangeStart, lte: rangeEnd } },
       select: { jenis: true, jumlah: true },
@@ -84,15 +63,7 @@ export async function GET(req) {
     }) : Promise.resolve([]),
     prisma.hutang.findMany({ where: { status: 'BELUM_LUNAS' }, select: { jenis: true, sisaHutang: true } }),
     prisma.setorTunai.aggregate({ where: { tanggal: { gte: rangeStart, lte: rangeEnd } }, _sum: { jumlah: true } }),
-    mode === 'month' ? prisma.setorTunai.aggregate({
-      where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
-      _sum: { jumlah: true },
-    }) : Promise.resolve(null),
     prisma.tambahModal.aggregate({ where: { tanggal: { gte: rangeStart, lte: rangeEnd } }, _sum: { jumlah: true } }),
-    mode === 'month' ? prisma.tambahModal.aggregate({
-      where: { tanggal: { gte: prevRangeStart, lte: prevRangeEnd } },
-      _sum: { jumlah: true },
-    }) : Promise.resolve(null),
   ])
 
   // Konversi UTC ke WIB — kembalikan month (0-11) dan date (1-31)
@@ -165,30 +136,12 @@ export async function GET(req) {
     return totals
   }
 
-  // Hitung kasAwal: jika sudah di-set manual pakai itu, jika 0 auto dari kas akhir bulan sebelumnya
+  // Hitung kasAwal: rekursif mundur sampai ketemu record manual atau data habis
   let kasAwal
   if (mode === 'year') {
     kasAwal = kasData.reduce((s, k) => s + k.kasAwal, 0)
   } else {
-    const savedKas = kasData.find(k => k.month === month && k.year === year)
-    if (savedKas != null) {
-      kasAwal = savedKas.kasAwal
-    } else {
-      // Auto: hitung dari kasAkhir bulan sebelumnya (include hutang/piutang)
-      const prevMonthIdx = month === 0 ? 11 : month - 1
-      const prevMonthYear = month === 0 ? year - 1 : year
-      const prevKasRow = kasData.find(k => k.month === prevMonthIdx && k.year === prevMonthYear)
-      const prevKasAwal = prevKasRow?.kasAwal ?? 0
-      const prevSalesTotal = prevMonthSales?._sum?.total || 0
-      const prevExpTotal = prevMonthExp?._sum?.total || 0
-      const prevHutangMasuk = prevHutangBulan.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)
-      const prevPiutangMasuk = prevHutangBulan.filter(h => h.jenis === 'PIUTANG').reduce((s, h) => s + h.jumlah, 0)
-      const prevBayarHutang = prevPaymentsBulan.filter(p => p.hutang?.jenis === 'HUTANG').reduce((s, p) => s + p.jumlah, 0)
-      const prevTerimaPiutang = prevPaymentsBulan.filter(p => p.hutang?.jenis === 'PIUTANG').reduce((s, p) => s + p.jumlah, 0)
-      const prevSetorTunai = setorTunaiPrevRow?._sum?.jumlah || 0
-      const prevTambahModal = tambahModalPrevRow?._sum?.jumlah || 0
-      kasAwal = prevKasAwal + prevSalesTotal - prevExpTotal + prevHutangMasuk - prevPiutangMasuk - prevBayarHutang + prevTerimaPiutang - prevSetorTunai + prevTambahModal
-    }
+    kasAwal = await computeKasAwal(year, month, kasData)
   }
 
   // Hutang/piutang
