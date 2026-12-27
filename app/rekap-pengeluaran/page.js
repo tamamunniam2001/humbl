@@ -39,10 +39,10 @@ export default function RekapPengeluaranPage() {
   const searchRef = useRef('')
   const searchInitRef = useRef(true)
 
-  async function loadByKategori(f = from, t = to, q = searchRef.current) {
+  async function loadByKategori(f = from, t = to, q = searchRef.current, y = year) {
     setByKategoriLoading(true)
     try {
-      const params = new URLSearchParams({ bykategori: 1 })
+      const params = new URLSearchParams({ bykategori: 1, year: y })
       if (f) params.append('from', f)
       if (t) params.append('to', t)
       if (q) params.append('q', q)
@@ -266,10 +266,10 @@ export default function RekapPengeluaranPage() {
                 Rekap Pengeluaran Bulanan <span style={{ fontSize: '11px', fontWeight: '500', color: 'var(--muted)' }}>(Cut-Off 20 s/d 19)</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button onClick={() => { const y = year - 1; setYear(y); loadMonthly(y); setFrom(''); setTo(''); setPage(1); setActiveKategori(''); setSelected(new Set()); loadByKategori('', ''); load(1, '', '', '') }}
+                <button onClick={() => { const y = year - 1; setYear(y); loadMonthly(y); setFrom(''); setTo(''); setPage(1); setActiveKategori(''); setSelected(new Set()); loadByKategori('', '', '', y); load(1, '', '', '') }}
                   style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', padding: '4px 10px', fontSize: '13px', color: 'var(--text2)', fontFamily: 'inherit' }}>‹</button>
                 <span style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text)', minWidth: '48px', textAlign: 'center' }}>{year}</span>
-                <button onClick={() => { const y = year + 1; setYear(y); loadMonthly(y); setFrom(''); setTo(''); setPage(1); setActiveKategori(''); setSelected(new Set()); loadByKategori('', ''); load(1, '', '', '') }}
+                <button onClick={() => { const y = year + 1; setYear(y); loadMonthly(y); setFrom(''); setTo(''); setPage(1); setActiveKategori(''); setSelected(new Set()); loadByKategori('', '', '', y); load(1, '', '', '') }}
                   style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', padding: '4px 10px', fontSize: '13px', color: 'var(--text2)', fontFamily: 'inherit' }}>›</button>
               </div>
             </div>

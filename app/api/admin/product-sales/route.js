@@ -29,9 +29,16 @@ export async function GET(req) {
   // ── Mode by kategori ──
   if (searchParams.get('bykategori') === '1') {
     const katWhere = { transaction: { status: 'COMPLETED', deletedAt: null } }
-    if (from && to) katWhere.transaction.createdAt = {
-      gte: new Date(`${from}T00:00:00+07:00`),
-      lte: new Date(`${to}T23:59:59.999+07:00`),
+    if (from && to) {
+      katWhere.transaction.createdAt = {
+        gte: new Date(`${from}T00:00:00+07:00`),
+        lte: new Date(`${to}T23:59:59.999+07:00`),
+      }
+    } else {
+      katWhere.transaction.createdAt = {
+        gte: new Date(`${year - 1}-12-20T00:00:00+07:00`),
+        lte: new Date(`${year}-12-19T23:59:59.999+07:00`),
+      }
     }
     const items = await prisma.orderItem.findMany({
       where: katWhere,

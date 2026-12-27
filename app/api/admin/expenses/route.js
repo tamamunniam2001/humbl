@@ -69,8 +69,14 @@ export async function GET(req) {
   }
 
   if (searchParams.get('bykategori')) {
+    const byKatWhere = Object.keys(where).length ? where : {
+      date: {
+        gte: new Date(`${year - 1}-12-20T00:00:00+07:00`),
+        lte: new Date(`${year}-12-19T23:59:59.999+07:00`),
+      }
+    }
     const details = await prisma.expenseDetail.findMany({
-      where: { expense: { ...(Object.keys(where).length ? where : {}) } },
+      where: { expense: { ...byKatWhere } },
       select: { category: true, subtotal: true, expenseItem: { select: { category: true } } },
     })
     const map = {}
