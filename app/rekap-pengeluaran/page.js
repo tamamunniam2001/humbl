@@ -266,10 +266,10 @@ export default function RekapPengeluaranPage() {
                 Rekap Pengeluaran Bulanan <span style={{ fontSize: '11px', fontWeight: '500', color: 'var(--muted)' }}>(Cut-Off 20 s/d 19)</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button onClick={() => { const y = year - 1; setYear(y); loadMonthly(y) }}
+                <button onClick={() => { const y = year - 1; setYear(y); loadMonthly(y); setFrom(''); setTo(''); setPage(1); setActiveKategori(''); setSelected(new Set()); loadByKategori('', ''); load(1, '', '', '') }}
                   style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', padding: '4px 10px', fontSize: '13px', color: 'var(--text2)', fontFamily: 'inherit' }}>‹</button>
                 <span style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text)', minWidth: '48px', textAlign: 'center' }}>{year}</span>
-                <button onClick={() => { const y = year + 1; setYear(y); loadMonthly(y) }}
+                <button onClick={() => { const y = year + 1; setYear(y); loadMonthly(y); setFrom(''); setTo(''); setPage(1); setActiveKategori(''); setSelected(new Set()); loadByKategori('', ''); load(1, '', '', '') }}
                   style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', padding: '4px 10px', fontSize: '13px', color: 'var(--text2)', fontFamily: 'inherit' }}>›</button>
               </div>
             </div>

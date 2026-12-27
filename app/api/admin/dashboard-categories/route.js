@@ -122,7 +122,12 @@ export async function GET(req) {
   const expItems = expRaw.map(i => ({ ...i, _date: i.expense.date }))
 
   const salesTable = buildTable(salesItems, i => i.product?.category?.name || (i.category && i.category.trim()) || 'Lainnya')
-  const expTable = buildTable(expItems, i => i.expenseItem?.category || i.category)
+  const expTable = buildTable(expItems, i => {
+    const cat = (i.category && i.category.trim()) ? i.category.trim()
+      : (i.expenseItem?.category && i.expenseItem.category.trim()) ? i.expenseItem.category.trim()
+      : 'Lainnya'
+    return cat
+  })
 
   // Total per kolom — key tetap number
   function colTotals(table) {
