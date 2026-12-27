@@ -1038,7 +1038,12 @@ export default function AnalisisPage() {
                     })}
                   </div>
                 </Card>
-                <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} /> && (
+                <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} />
+              </div>
+            </>
+          )}
+
+          {tab === 'penjualan' && (
             <>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'14px', marginBottom:'20px' }}>
                 <KpiCard label="Total Penjualan" value={fmt(kpi.revenue.month)} sub={`${kpi.transactions.month} transaksi`} growth={kpi.revenue.growth} color="#6366F1" />
@@ -1546,7 +1551,8 @@ export default function AnalisisPage() {
                   )}
                 </Card>
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px' }}>
-                  <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} /> sub="Semua hutang & piutang aktif">
+                    <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} />
+                  <Card title="Ringkasan Posisi" sub="Semua hutang & piutang aktif">
                     {[
                       { label:'Total Sisa Hutang (kewajiban)', value: fmt(sisaHutangTotal), color:'#EF4444', bg:'#FEF2F2' },
                       { label:'Total Sisa Piutang (aset)', value: fmt(sisaPiutangTotal), color:'#10B981', bg:'#ECFDF5' },
@@ -1654,7 +1660,12 @@ export default function AnalisisPage() {
                   </Card>
                 </div>
 
-                <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} /> && (() => {
+                <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} />
+              </>
+            )
+          })()}
+
+          {tab === 'aset' && (() => {
             const now = new Date()
             const fmtD = d => { const dt = new Date(d); return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}` }
             const bulanTerpakai = (tglBeli) => {
