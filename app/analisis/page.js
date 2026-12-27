@@ -799,6 +799,7 @@ export default function AnalisisPage() {
     { key:'bahan', label:'Bahan Baku' },
     { key:'operasional', label:'Operasional' },
     { key:'hutang', label:'Hutang & Piutang' },
+    { key:'kas-modal', label:'Setor & Modal' },
     { key:'ai', label:'✦ AI Analyst' },
   ]
 
@@ -1476,6 +1477,102 @@ export default function AnalisisPage() {
                     ))}
                   </Card>
                 </div>
+              </>
+            )
+          })()}
+
+          {tab === 'kas-modal' && (() => {
+            const setorList = kas.setorTunaiList || []
+            const modalList = kas.tambahModalList || []
+            const totalSetor = kas.totalSetorTunaiMonth || 0
+            const totalModal = kas.totalTambahModalMonth || 0
+
+            return (
+              <>
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'14px', marginBottom:'20px' }}>
+                  <KpiCard label="Total Setor Tunai" value={fmt(totalSetor)} sub={`${setorList.length} transaksi`} color="#DC2626" />
+                  <KpiCard label="Total Tambah Modal" value={fmt(totalModal)} sub={`${modalList.length} transaksi`} color="#10B981" />
+                  <KpiCard label="Kas Awal Bulan" value={fmt(kas.kasAwal)} color="#6366F1" />
+                  <KpiCard label="Kas Akhir Bulan" value={fmt(kas.kasAkhir)} color={kas.kasAkhir >= 0 ? '#10B981' : '#EF4444'} />
+                </div>
+
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px', marginBottom:'20px' }}>
+                  <Card title="Riwayat Setor Tunai" sub={periodLabel}>
+                    {setorList.length === 0 ? (
+                      <div style={{ textAlign:'center', padding:'32px', color:'#CBD5E1', fontSize:'13px' }}>Tidak ada setor tunai pada periode ini</div>
+                    ) : (
+                      <>
+                        <div style={{ overflowX:'auto' }}>
+                          <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'12px' }}>
+                            <thead>
+                              <tr>
+                                {['Tanggal','Keterangan','Jumlah'].map((h,i) => (
+                                  <th key={i} style={{ padding:'8px 12px', textAlign: i===2 ? 'right' : 'left', fontWeight:'700', color:'#8896B3', borderBottom:'1px solid #F1F5F9', fontSize:'11px', whiteSpace:'nowrap' }}>{h}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {setorList.map((r, i) => (
+                                <tr key={r.id} style={{ background: i%2===0 ? '#fff' : '#FAFBFF' }}>
+                                  <td style={{ padding:'9px 12px', color:'#8896B3', whiteSpace:'nowrap' }}>
+                                    {new Date(r.tanggal).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})}
+                                  </td>
+                                  <td style={{ padding:'9px 12px', color:'#374151' }}>{r.keterangan || <span style={{ color:'#CBD5E1' }}>-</span>}</td>
+                                  <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'700', color:'#DC2626' }}>{fmt(r.jumlah)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                            <tfoot>
+                              <tr style={{ borderTop:'2px solid #E2E8F8' }}>
+                                <td colSpan={2} style={{ padding:'9px 12px', fontWeight:'700', color:'#374151', fontSize:'12px' }}>Total</td>
+                                <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'800', color:'#DC2626', fontSize:'13px' }}>{fmt(totalSetor)}</td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                  </Card>
+
+                  <Card title="Riwayat Tambah Modal" sub={periodLabel}>
+                    {modalList.length === 0 ? (
+                      <div style={{ textAlign:'center', padding:'32px', color:'#CBD5E1', fontSize:'13px' }}>Tidak ada tambah modal pada periode ini</div>
+                    ) : (
+                      <>
+                        <div style={{ overflowX:'auto' }}>
+                          <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'12px' }}>
+                            <thead>
+                              <tr>
+                                {['Tanggal','Keterangan','Jumlah'].map((h,i) => (
+                                  <th key={i} style={{ padding:'8px 12px', textAlign: i===2 ? 'right' : 'left', fontWeight:'700', color:'#8896B3', borderBottom:'1px solid #F1F5F9', fontSize:'11px', whiteSpace:'nowrap' }}>{h}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {modalList.map((r, i) => (
+                                <tr key={r.id} style={{ background: i%2===0 ? '#fff' : '#FAFBFF' }}>
+                                  <td style={{ padding:'9px 12px', color:'#8896B3', whiteSpace:'nowrap' }}>
+                                    {new Date(r.tanggal).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})}
+                                  </td>
+                                  <td style={{ padding:'9px 12px', color:'#374151' }}>{r.keterangan || <span style={{ color:'#CBD5E1' }}>-</span>}</td>
+                                  <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'700', color:'#10B981' }}>{fmt(r.jumlah)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                            <tfoot>
+                              <tr style={{ borderTop:'2px solid #E2E8F8' }}>
+                                <td colSpan={2} style={{ padding:'9px 12px', fontWeight:'700', color:'#374151', fontSize:'12px' }}>Total</td>
+                                <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'800', color:'#10B981', fontSize:'13px' }}>{fmt(totalModal)}</td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                  </Card>
+                </div>
+
+                <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year)} />
               </>
             )
           })()}
