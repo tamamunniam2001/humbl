@@ -179,6 +179,7 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
   const [editKas, setEditKas] = useState(false)
   const [kasInput, setKasInput] = useState('')
   const [savingKas, setSavingKas] = useState(false)
+  const [resettingKas, setResettingKas] = useState(false)
 
   if (!catData) return (
     <div style={{ background: '#fff', borderRadius: '20px', padding: '40px', border: '1px solid #E2E8F8', boxShadow: '0 2px 16px rgba(15,23,41,0.06)', textAlign: 'center', color: '#8896B3', fontSize: '13px' }}>
@@ -227,6 +228,16 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
       if (onReload) onReload()
     } catch { alert('Gagal menyimpan') }
     finally { setSavingKas(false) }
+  }
+
+  async function resetKas() {
+    if (!confirm('Hapus kas awal manual? Sistem akan auto-hitung dari kas akhir bulan sebelumnya.')) return
+    setResettingKas(true)
+    try {
+      await api.delete(`/admin/monthly-kas?year=${year}&month=${filterMonth}`)
+      if (onReload) onReload()
+    } catch { alert('Gagal mereset') }
+    finally { setResettingKas(false) }
   }
 
   const prevMonthIdx = filterMonth === 0 ? 11 : filterMonth - 1
@@ -436,7 +447,10 @@ function RekapTable({ catData, filterMonth, filterMode, onChangeMonth, onChangeM
                         <button onClick={() => setEditKas(false)} style={{ padding: '3px 6px', borderRadius: '6px', background: '#F1F5F9', color: '#8896B3', border: 'none', fontSize: '11px', cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
                       </div>
                     ) : (
-                      <button onClick={() => { setKasInput(String(kasAwal)); setEditKas(true) }} style={{ padding: '2px 8px', borderRadius: '6px', background: '#EFF4FF', color: '#6366F1', border: '1px solid #C7D4F0', fontSize: '11px', fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit' }}>Edit</button>
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        <button onClick={() => { setKasInput(String(kasAwal)); setEditKas(true) }} style={{ padding: '2px 8px', borderRadius: '6px', background: '#EFF4FF', color: '#6366F1', border: '1px solid #C7D4F0', fontSize: '11px', fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit' }}>Edit</button>
+                        <button onClick={resetKas} disabled={resettingKas} title="Reset ke auto-hitung" style={{ padding: '2px 8px', borderRadius: '6px', background: '#FEF2F2', color: '#EF4444', border: '1px solid #FECACA', fontSize: '11px', fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit' }}>{resettingKas ? '...' : 'Reset'}</button>
+                      </div>
                     )
                   )}
                 </div>

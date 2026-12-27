@@ -34,3 +34,17 @@ export async function PUT(req) {
   })
   return NextResponse.json(row)
 }
+
+// DELETE ?year=&month= — hapus record manual (reset ke auto-hitung)
+export async function DELETE(req) {
+  const { error, user } = verifyAuth(req)
+  if (error) return error
+  const denied = adminOnly(user)
+  if (denied) return denied
+
+  const { searchParams } = new URL(req.url)
+  const year = Number(searchParams.get('year'))
+  const month = Number(searchParams.get('month'))
+  await prisma.monthlyKas.deleteMany({ where: { year, month } })
+  return NextResponse.json({ ok: true })
+}
