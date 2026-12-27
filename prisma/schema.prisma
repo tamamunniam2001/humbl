@@ -290,6 +290,7 @@ model ExpenseDetail {
   isi          Float?
   qty          Float       @default(1)
   subtotal     Float
+  assetDepreciation AssetDepreciation?
 
   @@index([expenseId])
 }
@@ -319,6 +320,17 @@ enum SopType {
   CLOSING_1
   CLOSING_2
   CLOSING_3
+}
+
+model AssetDepreciation {
+  id              String        @id @default(cuid())
+  expenseDetailId String        @unique
+  expenseDetail   ExpenseDetail @relation(fields: [expenseDetailId], references: [id], onDelete: Cascade)
+  masaPakaibulan  Int           // masa pakai dalam bulan
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([expenseDetailId])
 }
 
 model MonthlyKas {

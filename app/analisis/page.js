@@ -740,6 +740,28 @@ export default function AnalisisPage() {
   const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfDropdown, setPdfDropdown] = useState(false)
   const pdfRef = useRef(null)
+  const [asetData, setAsetData] = useState(null)
+  const [asetLoading, setAsetLoading] = useState(false)
+  const [masaPakaiInput, setMasaPakaiInput] = useState({}) // { [expenseDetailId]: string }
+  const [savingAset, setSavingAset] = useState({})
+
+  function loadAset() {
+    setAsetLoading(true)
+    api.get('/admin/aset').then(r => setAsetData(r.data)).catch(console.error).finally(() => setAsetLoading(false))
+  }
+
+  useEffect(() => { if (tab === 'aset' && !asetData) loadAset() }, [tab])
+
+  async function saveAset(expenseDetailId) {
+    const val = Number(masaPakaiInput[expenseDetailId])
+    if (!val || val < 1) return
+    setSavingAset(s => ({ ...s, [expenseDetailId]: true }))
+    try {
+      await api.put('/admin/aset', { expenseDetailId, masaPakaibulan: val })
+      loadAset()
+    } catch(e) { alert(e.response?.data?.message || 'Gagal menyimpan') }
+    finally { setSavingAset(s => ({ ...s, [expenseDetailId]: false })) }
+  }
 
   useEffect(() => {
     function handleClick(e) {
@@ -814,6 +836,7 @@ export default function AnalisisPage() {
     { key:'operasional', label:'Operasional' },
     { key:'hutang', label:'Hutang & Piutang' },
     { key:'kas-modal', label:'Setor & Modal' },
+    { key:'aset', label:'Aset & Penyusutan' },
     { key:'ai', label:'✦ AI Analyst' },
   ]
 
@@ -1637,6 +1660,124 @@ export default function AnalisisPage() {
                 </div>
 
                 <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year, filterMode, dateRange)} />
+              </>
+            )
+          })()}
+
+          {tab === 'aset' && (() => {
+            const now = new Date()
+            const fmtD = d => { const dt = new Date(d); return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}` }
+            const bulanTerpakai = (tglBeli) => {
+              const beli = new Date(tglBeli)
+              return Math.max(0, (now.getFullYear() - beli.getFullYear()) * 12 + (now.getMonth() - beli.getMonth()))
+            }
+            const rows = (asetData || []).map(a => {
+              const masa = a.assetDepreciation?.masaPakaibulan || null
+              const bulan = bulanTerpakai(a.expense.date)
+              const penyusutanPerBulan = masa ? a.subtotal / masa : null
+              const akumulasi = masa ? Math.min(a.subtotal, penyusutanPerBulan * bulan) : null
+              const nilaiBuku = masa ? Math.max(0, a.subtotal - akumulasi) : null
+              const sudahHabis = masa ? bulan >= masa : false
+              return { ...a, masa, bulan, penyusutanPerBulan, akumulasi, nilaiBuku, sudahHabis }
+            })
+            const totalNilaiBeli = rows.reduce((s, r) => s + r.subtotal, 0)
+            const totalNilaiBuku = rows.reduce((s, r) => s + (r.nilaiBuku ?? r.subtotal), 0)
+            const totalPenyusutan = rows.reduce((s, r) => s + (r.akumulasi ?? 0), 0)
+            const jumlahAktif = rows.filter(r => !r.sudahHabis).length
+            return (
+              <>
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'14px', marginBottom:'20px' }}>
+                  <KpiCard label="Total Aset Peralatan" value={`${rows.length} item`} sub={fmt(totalNilaiBeli)} color="#6366F1" />
+                  <KpiCard label="Total Nilai Buku" value={fmt(totalNilaiBuku)} sub="Nilai saat ini" color="#10B981" />
+                  <KpiCard label="Total Penyusutan" value={fmt(totalPenyusutan)} sub="Akumulasi" color="#F97316" />
+                  <KpiCard label="Aset Masih Aktif" value={`${jumlahAktif} item`} sub={`${rows.length - jumlahAktif} sudah habis`} color="#8B5CF6" />
+                </div>
+                <Card title="Daftar Aset Peralatan" sub="Dari semua pengeluaran kategori Peralatan — klik kolom Masa Pakai untuk mengisi">
+                  {asetLoading ? (
+                    <div style={{ textAlign:'center', padding:'32px', color:'#8896B3' }}>Memuat data aset...</div>
+                  ) : rows.length === 0 ? (
+                    <div style={{ textAlign:'center', padding:'32px', color:'#CBD5E1' }}>Belum ada pengeluaran dengan kategori Peralatan</div>
+                  ) : (
+                    <div style={{ overflowX:'auto' }}>
+                      <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'12px' }}>
+                        <thead>
+                          <tr>
+                            {['Nama Aset','Tgl Beli','Qty','Harga Beli','Masa Pakai (bln)','Penyusutan/Bln','Bln Terpakai','Akumulasi','Nilai Buku','Status'].map((h,i) => (
+                              <th key={i} style={{ padding:'8px 12px', textAlign: i>=3 ? 'right' : 'left', fontWeight:'700', color:'#8896B3', borderBottom:'1px solid #F1F5F9', fontSize:'11px', whiteSpace:'nowrap' }}>{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((r, i) => (
+                            <tr key={r.id} style={{ background: i%2===0 ? '#fff' : '#FAFBFF', borderBottom:'1px solid #F8FAFF' }}>
+                              <td style={{ padding:'9px 12px', fontWeight:'600', color:'#0F1729', maxWidth:'160px', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                                {r.name}{r.keterangan ? <span style={{ color:'#8896B3', fontWeight:'400' }}> · {r.keterangan}</span> : ''}
+                              </td>
+                              <td style={{ padding:'9px 12px', color:'#8896B3', whiteSpace:'nowrap' }}>{fmtD(r.expense.date)}</td>
+                              <td style={{ padding:'9px 12px', textAlign:'right', color:'#374151' }}>{r.qty} {r.satuan || ''}</td>
+                              <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'600', color:'#374151' }}>{fmt(r.subtotal)}</td>
+                              <td style={{ padding:'9px 12px', textAlign:'right' }}>
+                                {masaPakaiInput[r.id] !== undefined ? (
+                                  <span style={{ display:'flex', gap:'4px', justifyContent:'flex-end', alignItems:'center' }}>
+                                    <input type="number" min="1" value={masaPakaiInput[r.id]}
+                                      onChange={e => setMasaPakaiInput(s => ({ ...s, [r.id]: e.target.value }))}
+                                      onKeyDown={e => { if (e.key === 'Enter') saveAset(r.id); if (e.key === 'Escape') setMasaPakaiInput(s => { const n={...s}; delete n[r.id]; return n }) }}
+                                      autoFocus
+                                      style={{ width:'60px', padding:'3px 6px', borderRadius:'6px', border:'1.5px solid #6366F1', fontSize:'12px', fontFamily:'inherit', outline:'none', textAlign:'right' }} />
+                                    <button onClick={() => saveAset(r.id)} disabled={savingAset[r.id]}
+                                      style={{ padding:'3px 8px', borderRadius:'6px', background:'#6366F1', color:'#fff', border:'none', fontSize:'11px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit' }}>
+                                      {savingAset[r.id] ? '...' : 'OK'}
+                                    </button>
+                                    <button onClick={() => setMasaPakaiInput(s => { const n={...s}; delete n[r.id]; return n })}
+                                      style={{ padding:'3px 6px', borderRadius:'6px', background:'#F1F5F9', color:'#8896B3', border:'none', fontSize:'11px', cursor:'pointer', fontFamily:'inherit' }}>✕</button>
+                                  </span>
+                                ) : (
+                                  <button onClick={() => setMasaPakaiInput(s => ({ ...s, [r.id]: String(r.masa || '') }))}
+                                    style={{ padding:'3px 10px', borderRadius:'6px', background: r.masa ? '#EFF4FF' : '#FFF7ED', color: r.masa ? '#6366F1' : '#F97316', border:`1px solid ${r.masa ? '#C7D4F0' : '#FED7AA'}`, fontSize:'11px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
+                                    {r.masa ? `${r.masa} bln` : '+ Isi'}
+                                  </button>
+                                )}
+                              </td>
+                              <td style={{ padding:'9px 12px', textAlign:'right', color: r.penyusutanPerBulan ? '#F97316' : '#CBD5E1' }}>
+                                {r.penyusutanPerBulan ? fmt(Math.round(r.penyusutanPerBulan)) : '-'}
+                              </td>
+                              <td style={{ padding:'9px 12px', textAlign:'right', color:'#374151' }}>
+                                {r.masa ? `${r.bulan} / ${r.masa}` : '-'}
+                              </td>
+                              <td style={{ padding:'9px 12px', textAlign:'right', color:'#EF4444', fontWeight:'600' }}>
+                                {r.akumulasi != null ? fmt(Math.round(r.akumulasi)) : '-'}
+                              </td>
+                              <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'700', color: r.nilaiBuku != null ? (r.nilaiBuku > 0 ? '#10B981' : '#8896B3') : '#CBD5E1' }}>
+                                {r.nilaiBuku != null ? fmt(Math.round(r.nilaiBuku)) : '-'}
+                              </td>
+                              <td style={{ padding:'9px 12px' }}>
+                                {r.masa ? (
+                                  <span style={{ padding:'3px 8px', borderRadius:'20px', fontSize:'10px', fontWeight:'700', background: r.sudahHabis ? '#F1F5F9' : '#ECFDF5', color: r.sudahHabis ? '#8896B3' : '#10B981' }}>
+                                    {r.sudahHabis ? 'Habis' : 'Aktif'}
+                                  </span>
+                                ) : (
+                                  <span style={{ padding:'3px 8px', borderRadius:'20px', fontSize:'10px', fontWeight:'700', background:'#FFF7ED', color:'#F97316' }}>Belum diisi</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr style={{ borderTop:'2px solid #E2E8F8', background:'#F8FAFF' }}>
+                            <td colSpan={3} style={{ padding:'9px 12px', fontWeight:'700', color:'#374151', fontSize:'12px' }}>Total</td>
+                            <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'800', color:'#374151' }}>{fmt(totalNilaiBeli)}</td>
+                            <td />
+                            <td />
+                            <td />
+                            <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'800', color:'#EF4444' }}>{fmt(Math.round(totalPenyusutan))}</td>
+                            <td style={{ padding:'9px 12px', textAlign:'right', fontWeight:'800', color:'#10B981' }}>{fmt(Math.round(totalNilaiBuku))}</td>
+                            <td />
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                </Card>
               </>
             )
           })()}
