@@ -130,7 +130,7 @@ export async function GET(req) {
 
     prisma.wasteNote.aggregate({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, _sum: { total: true }, _count: true }),
 
-    mode === 'monthly' ? prisma.monthlyKas.findMany({ where: { OR: [{ year: reqYear }, { year: prevMonthYear }, { year: reqYear - 2 }] } }) : Promise.resolve([]),
+    mode !== 'range' ? prisma.monthlyKas.findMany({ where: { OR: [{ year: reqYear }, { year: prevMonthYear }, { year: reqYear - 2 }] } }) : Promise.resolve([]),
 
     prisma.transaction.aggregate({ where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null, voucherId: { not: null } }, _sum: { voucherDiscount: true }, _count: true }),
 
@@ -208,8 +208,13 @@ export async function GET(req) {
 
   const daysWithSales = Object.values(dailyMap).filter(d => d.revenue > 0).length
 
-  // Kas awal: hanya untuk mode monthly (rekursif). Yearly/range: 0 (tidak relevan)
-  const kasAwal = mode === 'monthly' ? await computeKasAwal(reqYear, reqMonth, kasData) : 0
+  // Kas awal: monthly = rekursif per bulan, yearly = kas awal Januari tahun tsb, range = 0
+  let kasAwal = 0
+  if (mode === 'monthly') {
+    kasAwal = await computeKasAwal(reqYear, reqMonth, kasData)
+  } else if (mode === 'yearly') {
+    kasAwal = await computeKasAwal(reqYear, 0, kasData)
+  }
 
   // Hutang/piutang bulan ini
   const hutangMasuk = hutangBulanIni.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)

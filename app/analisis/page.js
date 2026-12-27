@@ -440,15 +440,16 @@ async function generatePDF(data, month, year, mode) {
   doc.save(filename)
 }
 
-function SetorTunaiCard({ kas, month, year, onSaved }) {
+function SetorTunaiCard({ kas, month, year, filterMode, onSaved }) {
   const [formSetor, setFormSetor] = useState({ jumlah: '', keterangan: '', tanggal: '' })
   const [formModal, setFormModal] = useState({ jumlah: '', keterangan: '', tanggal: '' })
   const [savingSetor, setSavingSetor] = useState(false)
   const [savingModal, setSavingModal] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
 
+  const kasAwalLabel = filterMode === 'yearly' ? 'Kas Awal Januari' : 'Kas Awal Bulan'
   const rows = [
-    { label:'Kas Awal Bulan', value:kas.kasAwal, color:'#10B981' },
+    { label: kasAwalLabel, value:kas.kasAwal, color:'#10B981' },
     { label:'+ Total Penjualan', value:kas.totalRevMonth, color:'#6366F1' },
     { label:'- Total Pengeluaran', value:-kas.totalExpMonth, color:'#EF4444' },
     { label:'+ Hutang Baru (kas masuk)', value:kas.hutangMasuk, color:'#F59E0B' },
@@ -1037,12 +1038,7 @@ export default function AnalisisPage() {
                     })}
                   </div>
                 </Card>
-                <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year, filterMode, dateRange)} />
-              </div>
-            </>
-          )}
-
-          {tab === 'penjualan' && (
+                <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} /> && (
             <>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'14px', marginBottom:'20px' }}>
                 <KpiCard label="Total Penjualan" value={fmt(kpi.revenue.month)} sub={`${kpi.transactions.month} transaksi`} growth={kpi.revenue.growth} color="#6366F1" />
@@ -1550,8 +1546,7 @@ export default function AnalisisPage() {
                   )}
                 </Card>
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px' }}>
-                  <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year, filterMode, dateRange)} />
-                  <Card title="Ringkasan Posisi" sub="Semua hutang & piutang aktif">
+                  <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} /> sub="Semua hutang & piutang aktif">
                     {[
                       { label:'Total Sisa Hutang (kewajiban)', value: fmt(sisaHutangTotal), color:'#EF4444', bg:'#FEF2F2' },
                       { label:'Total Sisa Piutang (aset)', value: fmt(sisaPiutangTotal), color:'#10B981', bg:'#ECFDF5' },
@@ -1659,12 +1654,7 @@ export default function AnalisisPage() {
                   </Card>
                 </div>
 
-                <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year, filterMode, dateRange)} />
-              </>
-            )
-          })()}
-
-          {tab === 'aset' && (() => {
+                <SetorTunaiCard kas={kas} month={month} year={year} filterMode={filterMode} onSaved={() => load(month, year, filterMode, dateRange)} /> && (() => {
             const now = new Date()
             const fmtD = d => { const dt = new Date(d); return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}` }
             const bulanTerpakai = (tglBeli) => {
