@@ -446,30 +446,6 @@ function SetorTunaiCard({ kas, month, year, onSaved }) {
   const [savingSetor, setSavingSetor] = useState(false)
   const [savingModal, setSavingModal] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
-  const [editKas, setEditKas] = useState(false)
-  const [kasInput, setKasInput] = useState('')
-  const [savingKas, setSavingKas] = useState(false)
-  const [resettingKas, setResettingKas] = useState(false)
-
-  async function saveKas() {
-    setSavingKas(true)
-    try {
-      await api.put('/admin/monthly-kas', { year, month, kasAwal: Number(kasInput) })
-      setEditKas(false)
-      onSaved()
-    } catch { alert('Gagal menyimpan') }
-    finally { setSavingKas(false) }
-  }
-
-  async function resetKas() {
-    if (!confirm('Hapus kas awal manual? Sistem akan auto-hitung dari kas akhir bulan sebelumnya.')) return
-    setResettingKas(true)
-    try {
-      await api.delete(`/admin/monthly-kas?year=${year}&month=${month}`)
-      onSaved()
-    } catch { alert('Gagal mereset') }
-    finally { setResettingKas(false) }
-  }
 
   const rows = [
     { label:'Kas Awal Bulan', value:kas.kasAwal, color:'#10B981' },
@@ -522,25 +498,7 @@ function SetorTunaiCard({ kas, month, year, onSaved }) {
     <Card title="Ringkasan Kas" sub="Termasuk setor tunai & tambah modal">
       {rows.map((row, i) => (
         <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'9px 0', borderBottom: i < rows.length-1 ? '1px solid #F1F5F9' : 'none' }}>
-          <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500', display:'flex', alignItems:'center', gap:'8px' }}>
-            {row.label}
-            {row.label === 'Kas Awal Bulan' && (
-              editKas ? (
-                <span style={{ display:'flex', gap:'4px', alignItems:'center' }}>
-                  <input autoFocus value={kasInput} onChange={e => setKasInput(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') saveKas(); if (e.key === 'Escape') setEditKas(false) }}
-                    style={{ width:'110px', padding:'2px 7px', borderRadius:'6px', border:'1.5px solid #6366F1', fontSize:'12px', fontFamily:'inherit', outline:'none' }} placeholder="0" />
-                  <button onClick={saveKas} disabled={savingKas} style={{ padding:'2px 8px', borderRadius:'6px', background:'#6366F1', color:'#fff', border:'none', fontSize:'11px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit' }}>{savingKas ? '...' : 'OK'}</button>
-                  <button onClick={() => setEditKas(false)} style={{ padding:'2px 6px', borderRadius:'6px', background:'#F1F5F9', color:'#8896B3', border:'none', fontSize:'11px', cursor:'pointer', fontFamily:'inherit' }}>✕</button>
-                </span>
-              ) : (
-                <span style={{ display:'flex', gap:'4px' }}>
-                  <button onClick={() => { setKasInput(String(kas.kasAwal)); setEditKas(true) }} style={{ padding:'2px 7px', borderRadius:'5px', background:'#EFF4FF', color:'#6366F1', border:'1px solid #C7D4F0', fontSize:'10px', fontWeight:'600', cursor:'pointer', fontFamily:'inherit' }}>Edit</button>
-                  <button onClick={resetKas} disabled={resettingKas} style={{ padding:'2px 7px', borderRadius:'5px', background:'#FEF2F2', color:'#EF4444', border:'1px solid #FECACA', fontSize:'10px', fontWeight:'600', cursor:'pointer', fontFamily:'inherit' }}>{resettingKas ? '...' : 'Reset'}</button>
-                </span>
-              )
-            )}
-          </span>
+          <span style={{ fontSize:'12px', color:'#374151', fontWeight: row.bold ? '700' : '500' }}>{row.label}</span>
           <span style={{ fontSize:'13px', fontWeight:'700', color:row.color }}>{fmt(row.value)}</span>
         </div>
       ))}
