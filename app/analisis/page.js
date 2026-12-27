@@ -655,7 +655,7 @@ function AIPanel() {
     return <div style={{ fontSize:'13px', lineHeight:'1.75', color:'#374151' }} dangerouslySetInnerHTML={{ __html: html }} />
   }
 
-  const handleSugg = useCallback((s) => () => send(s), [loading, input])
+  const handleSugg = useCallback((e) => send(e.currentTarget.dataset.s), [loading, input])
 
   return (
     <div style={{ background:'#fff', borderRadius:'20px', border:'1px solid #E2E8F8', overflow:'hidden', display:'flex', flexDirection:'column', height:'520px' }}>
@@ -681,7 +681,7 @@ function AIPanel() {
           <div style={{ display:'flex', flexDirection:'column', gap:'8px', paddingTop:'8px' }}>
             <div style={{ fontSize:'12px', color:'#8896B3', marginBottom:'4px', fontWeight:'600' }}>Pertanyaan cepat:</div>
             {SUGG.map((s, i) => (
-              <button key={i} onClick={handleSugg(s)} style={{ padding:'9px 13px', borderRadius:'9px', border:'1px solid #E2E8F8', background:'#F8FAFF', color:'#374151', fontSize:'12px', cursor:'pointer', fontFamily:'inherit', textAlign:'left' }}>{s}</button>
+              <button key={i} data-s={s} onClick={handleSugg} style={{ padding:'9px 13px', borderRadius:'9px', border:'1px solid #E2E8F8', background:'#F8FAFF', color:'#374151', fontSize:'12px', cursor:'pointer', fontFamily:'inherit', textAlign:'left' }}>{s}</button>
             ))}
           </div>
         )}

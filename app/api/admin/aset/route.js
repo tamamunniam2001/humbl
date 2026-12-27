@@ -11,8 +11,8 @@ export async function GET(req) {
     where: {
       OR: [
         { category: 'Peralatan' },
+        { category: null, expenseItem: { category: 'Peralatan' } },
         { category: '', expenseItem: { category: 'Peralatan' } },
-        { expenseItem: { category: 'Peralatan' } },
       ],
     },
     select: {
