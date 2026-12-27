@@ -732,6 +732,8 @@ export default function AnalisisPage() {
   const [loading, setLoading] = useState(true)
   const [month, setMonth] = useState(null)
   const [year, setYear] = useState(null)
+  const [filterMode, setFilterMode] = useState('monthly') // 'monthly' | 'yearly' | 'range'
+  const [dateRange, setDateRange] = useState({ from: '', to: '' })
   const [tab, setTab] = useState('overview')
   const [sortBy, setSortBy] = useState('revenue')
   const [expCatFilter, setExpCatFilter] = useState(null)
@@ -755,9 +757,17 @@ export default function AnalisisPage() {
     finally { setPdfLoading(false) }
   }
 
-  const load = useCallback((m, y) => {
+  const load = useCallback((m, y, mode, range) => {
     setLoading(true)
-    api.get(`/admin/analisis?month=${m}&year=${y}`)
+    let url
+    if (mode === 'yearly') {
+      url = `/admin/analisis?mode=yearly&year=${y}`
+    } else if (mode === 'range' && range?.from && range?.to) {
+      url = `/admin/analisis?mode=range&from=${range.from}&to=${range.to}&year=${y}`
+    } else {
+      url = `/admin/analisis?mode=monthly&month=${m}&year=${y}`
+    }
+    api.get(url)
       .then(r => setData(r.data))
       .catch(e => { console.error('Analisis error:', e); alert('Error: ' + (e.response?.data?.message || e.message)) })
       .finally(() => setLoading(false))
@@ -770,7 +780,7 @@ export default function AnalisisPage() {
     api.get('/admin/dashboard').then(r => {
       const m = r.data.currentMonthIndex
       const y = r.data.currentYear
-      setMonth(m); setYear(y); load(m, y)
+      setMonth(m); setYear(y); load(m, y, 'monthly', null)
     }).catch(e => { console.error('Dashboard error:', e); setMonth(new Date().getMonth()); setYear(new Date().getFullYear()) })
   }, [])
 
@@ -788,7 +798,11 @@ export default function AnalisisPage() {
     kasirPerformance, ingredientAnalysis, expenseDetails, hutang, period } = data
 
   const prevMonthName = MONTHS[month === 0 ? 11 : month - 1]
-  const periodLabel = `20 ${prevMonthName} – 19 ${period.monthName} ${year}`
+  const periodLabel = filterMode === 'yearly'
+    ? `Tahun ${year}`
+    : filterMode === 'range' && dateRange.from && dateRange.to
+      ? `${dateRange.from} s/d ${dateRange.to}`
+      : `20 ${prevMonthName} – 19 ${period.monthName} ${year}`
   const sortedProducts = [...topProductsMonth].sort((a, b) => sortBy === 'qty' ? b.qty - a.qty : b.revenue - a.revenue)
 
   const TABS = [
@@ -812,18 +826,68 @@ export default function AnalisisPage() {
             <div className="topbar-sub">{periodLabel}</div>
           </div>
           <div style={{ display:'flex', gap:'8px', alignItems:'center' }}>
-            <div style={{ display:'flex', gap:'4px', background:'#F1F5F9', borderRadius:'9px', padding:'3px' }}>
-              {yearOptions.map(y => (
-                <button key={y} onClick={() => { setYear(y); load(month, y) }}
-                  style={{ padding:'4px 12px', borderRadius:'7px', border:'none', background: year===y ? '#fff' : 'transparent', color: year===y ? '#6366F1' : '#8896B3', fontSize:'12px', fontWeight: year===y ? '700' : '500', cursor:'pointer', fontFamily:'inherit', boxShadow: year===y ? '0 1px 4px rgba(0,0,0,0.08)' : 'none', transition:'all 0.15s' }}>
-                  {y}
+            {/* Toggle mode */}
+            <div style={{ display:'flex', gap:'2px', background:'#F1F5F9', borderRadius:'9px', padding:'3px' }}>
+              {[{key:'monthly',label:'Bulanan'},{key:'yearly',label:'Tahunan'},{key:'range',label:'Rentang'}].map(m => (
+                <button key={m.key} onClick={() => {
+                  setFilterMode(m.key)
+                  if (m.key !== 'range') load(month, year, m.key, null)
+                }}
+                  style={{ padding:'4px 12px', borderRadius:'7px', border:'none', background: filterMode===m.key ? '#6366F1' : 'transparent', color: filterMode===m.key ? '#fff' : '#8896B3', fontSize:'12px', fontWeight: filterMode===m.key ? '700' : '500', cursor:'pointer', fontFamily:'inherit', transition:'all 0.15s' }}>
+                  {m.label}
                 </button>
               ))}
             </div>
-            <select value={month} onChange={e => { const m = Number(e.target.value); setMonth(m); load(m, year) }}
-              style={{ padding:'6px 28px 6px 10px', borderRadius:'9px', border:'1.5px solid #E2E8F8', background:'#F8FAFF', color:'#374151', fontSize:'12px', fontWeight:'600', fontFamily:'inherit', cursor:'pointer', outline:'none', WebkitAppearance:'none', appearance:'none' }}>
-              {MONTHS.map((m, i) => <option key={i} value={i}>{m} {year}</option>)}
-            </select>
+
+            {/* Kontrol bulanan */}
+            {filterMode === 'monthly' && (
+              <>
+                <div style={{ display:'flex', gap:'4px', background:'#F1F5F9', borderRadius:'9px', padding:'3px' }}>
+                  {yearOptions.map(y => (
+                    <button key={y} onClick={() => { setYear(y); load(month, y, 'monthly', null) }}
+                      style={{ padding:'4px 12px', borderRadius:'7px', border:'none', background: year===y ? '#fff' : 'transparent', color: year===y ? '#6366F1' : '#8896B3', fontSize:'12px', fontWeight: year===y ? '700' : '500', cursor:'pointer', fontFamily:'inherit', boxShadow: year===y ? '0 1px 4px rgba(0,0,0,0.08)' : 'none', transition:'all 0.15s' }}>
+                      {y}
+                    </button>
+                  ))}
+                </div>
+                <select value={month} onChange={e => { const m = Number(e.target.value); setMonth(m); load(m, year, 'monthly', null) }}
+                  style={{ padding:'6px 28px 6px 10px', borderRadius:'9px', border:'1.5px solid #E2E8F8', background:'#F8FAFF', color:'#374151', fontSize:'12px', fontWeight:'600', fontFamily:'inherit', cursor:'pointer', outline:'none', WebkitAppearance:'none', appearance:'none' }}>
+                  {MONTHS.map((m, i) => <option key={i} value={i}>{m} {year}</option>)}
+                </select>
+              </>
+            )}
+
+            {/* Kontrol tahunan */}
+            {filterMode === 'yearly' && (
+              <div style={{ display:'flex', gap:'4px', background:'#F1F5F9', borderRadius:'9px', padding:'3px' }}>
+                {yearOptions.map(y => (
+                  <button key={y} onClick={() => { setYear(y); load(month, y, 'yearly', null) }}
+                    style={{ padding:'4px 12px', borderRadius:'7px', border:'none', background: year===y ? '#fff' : 'transparent', color: year===y ? '#6366F1' : '#8896B3', fontSize:'12px', fontWeight: year===y ? '700' : '500', cursor:'pointer', fontFamily:'inherit', boxShadow: year===y ? '0 1px 4px rgba(0,0,0,0.08)' : 'none', transition:'all 0.15s' }}>
+                    {y}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Kontrol rentang */}
+            {filterMode === 'range' && (
+              <div style={{ display:'flex', gap:'6px', alignItems:'center' }}>
+                <input type="date" value={dateRange.from}
+                  onChange={e => setDateRange(r => ({ ...r, from: e.target.value }))}
+                  style={{ padding:'5px 10px', borderRadius:'8px', border:'1.5px solid #E2E8F8', background:'#F8FAFF', fontSize:'12px', fontFamily:'inherit', outline:'none', color:'#374151' }} />
+                <span style={{ fontSize:'12px', color:'#8896B3' }}>s/d</span>
+                <input type="date" value={dateRange.to}
+                  onChange={e => setDateRange(r => ({ ...r, to: e.target.value }))}
+                  style={{ padding:'5px 10px', borderRadius:'8px', border:'1.5px solid #E2E8F8', background:'#F8FAFF', fontSize:'12px', fontFamily:'inherit', outline:'none', color:'#374151' }} />
+                <button
+                  onClick={() => { if (dateRange.from && dateRange.to) load(month, year, 'range', dateRange) }}
+                  disabled={!dateRange.from || !dateRange.to}
+                  style={{ padding:'6px 14px', borderRadius:'8px', border:'none', background: dateRange.from && dateRange.to ? '#6366F1' : '#E2E8F8', color: dateRange.from && dateRange.to ? '#fff' : '#8896B3', fontSize:'12px', fontWeight:'700', cursor: dateRange.from && dateRange.to ? 'pointer' : 'not-allowed', fontFamily:'inherit' }}>
+                  Tampilkan
+                </button>
+              </div>
+            )}
+
             {loading && <span style={{ fontSize:'11px', color:'#8896B3' }}>Memuat...</span>}
             <div ref={pdfRef} style={{ position:'relative' }}>
               <button
@@ -950,7 +1014,7 @@ export default function AnalisisPage() {
                     })}
                   </div>
                 </Card>
-                <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year)} />
+                <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year, filterMode, dateRange)} />
               </div>
             </>
           )}
@@ -1463,7 +1527,7 @@ export default function AnalisisPage() {
                   )}
                 </Card>
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px' }}>
-                  <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year)} />
+                  <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year, filterMode, dateRange)} />
                   <Card title="Ringkasan Posisi" sub="Semua hutang & piutang aktif">
                     {[
                       { label:'Total Sisa Hutang (kewajiban)', value: fmt(sisaHutangTotal), color:'#EF4444', bg:'#FEF2F2' },
@@ -1572,7 +1636,7 @@ export default function AnalisisPage() {
                   </Card>
                 </div>
 
-                <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year)} />
+                <SetorTunaiCard kas={kas} month={month} year={year} onSaved={() => load(month, year, filterMode, dateRange)} />
               </>
             )
           })()}

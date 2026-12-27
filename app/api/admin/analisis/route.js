@@ -33,16 +33,32 @@ export async function GET(req) {
     else activeMonth = wibMonth + 1
   }
 
-  const reqMonth = searchParams.get('month') !== null ? Number(searchParams.get('month')) : activeMonth
+  const mode = searchParams.get('mode') || 'monthly'
   const reqYear = searchParams.get('year') !== null ? Number(searchParams.get('year')) : activeYear
+  const reqMonth = searchParams.get('month') !== null ? Number(searchParams.get('month')) : activeMonth
 
-  const { start: monthStart, end: monthEnd } = getCutoff(reqYear, reqMonth)
+  // Tentukan range utama berdasarkan mode
+  let monthStart, monthEnd
+  if (mode === 'yearly') {
+    monthStart = new Date(`${reqYear - 1}-12-20T00:00:00+07:00`)
+    monthEnd   = new Date(`${reqYear}-12-19T23:59:59.999+07:00`)
+  } else if (mode === 'range') {
+    const fromStr = searchParams.get('from')
+    const toStr   = searchParams.get('to')
+    if (!fromStr || !toStr) return NextResponse.json({ message: 'Parameter from dan to wajib untuk mode range' }, { status: 400 })
+    monthStart = new Date(`${fromStr}T00:00:00+07:00`)
+    monthEnd   = new Date(`${toStr}T23:59:59.999+07:00`)
+  } else {
+    const { start, end } = getCutoff(reqYear, reqMonth)
+    monthStart = start; monthEnd = end
+  }
+
   const prevMonthIdx = reqMonth === 0 ? 11 : reqMonth - 1
   const prevMonthYear = reqMonth === 0 ? reqYear - 1 : reqYear
   const { start: prevStart, end: prevEnd } = getCutoff(prevMonthYear, prevMonthIdx)
 
   const yearStart = new Date(`${reqYear - 1}-12-20T00:00:00+07:00`)
-  const yearEnd = new Date(`${reqYear}-12-19T23:59:59.999+07:00`)
+  const yearEnd   = new Date(`${reqYear}-12-19T23:59:59.999+07:00`)
 
   const todayStr = `${wibYear}-${pad(wibMonth + 1)}-${pad(wibDay)}`
   const todayStart = new Date(`${todayStr}T00:00:00+07:00`)
@@ -114,7 +130,7 @@ export async function GET(req) {
 
     prisma.wasteNote.aggregate({ where: { tanggal: { gte: monthStart, lte: monthEnd } }, _sum: { total: true }, _count: true }),
 
-    prisma.monthlyKas.findMany({ where: { OR: [{ year: reqYear }, { year: prevMonthYear }, { year: reqYear - 2 }] } }),
+    mode === 'monthly' ? prisma.monthlyKas.findMany({ where: { OR: [{ year: reqYear }, { year: prevMonthYear }, { year: reqYear - 2 }] } }) : Promise.resolve([]),
 
     prisma.transaction.aggregate({ where: { createdAt: { gte: monthStart, lte: monthEnd }, status: 'COMPLETED', deletedAt: null, voucherId: { not: null } }, _sum: { voucherDiscount: true }, _count: true }),
 
@@ -192,8 +208,8 @@ export async function GET(req) {
 
   const daysWithSales = Object.values(dailyMap).filter(d => d.revenue > 0).length
 
-  // Kas awal: rekursif mundur sampai ketemu record manual atau data habis
-  const kasAwal = await computeKasAwal(reqYear, reqMonth, kasData)
+  // Kas awal: hanya untuk mode monthly (rekursif). Yearly/range: 0 (tidak relevan)
+  const kasAwal = mode === 'monthly' ? await computeKasAwal(reqYear, reqMonth, kasData) : 0
 
   // Hutang/piutang bulan ini
   const hutangMasuk = hutangBulanIni.filter(h => h.jenis === 'HUTANG').reduce((s, h) => s + h.jumlah, 0)
@@ -342,6 +358,7 @@ export async function GET(req) {
 
   return NextResponse.json({
     period: {
+      mode,
       month: reqMonth, year: reqYear, monthName: MONTHS[reqMonth],
       cutoffFrom: monthStart.toISOString().slice(0, 10),
       cutoffTo: monthEnd.toISOString().slice(0, 10),
